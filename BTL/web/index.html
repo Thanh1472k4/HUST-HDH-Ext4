@@ -1,60 +1,196 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-ui="ui1" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+  (function () {
+    try {
+      var ui = localStorage.getItem('ext4_ui_preset') || 'ui1';
+      var theme = localStorage.getItem('ext4_theme_mode') || 'light';
+      if (!{ ui1: 1, ui2: 1, ui3: 1, ui4: 1, ui5: 1 }[ui]) ui = 'ui1';
+      if (!{ light: 1, dark: 1, neon: 1, basic: 1 }[theme]) theme = 'light';
+      document.documentElement.setAttribute('data-ui', ui);
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) {}
+  })();
+  </script>
   <title>EXT4 Kernel Internals & Data Flow Visualizer | BTL HUST</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261203f">
+  <link rel="stylesheet" href="css/ui-kit.css?v=20261203f">
 </head>
 <body>
 
-  <!-- Header -->
+  <!-- ======================================================================
+       STANDBY LAYOUT 4 (MÀN HÌNH CHÀO SIÊU THOÁNG — UI 1, 2, 3)
+       ====================================================================== -->
+  <section id="standby-screen" class="standby-screen">
+    <canvas id="standby-layout4-particles" class="standby-particles" aria-hidden="true"></canvas>
+
+    <!-- Góc trên-trái: Nút Theme (Sáng/Tối/Neon) RIÊNG + Nút UI Layout RIÊNG + Replay -->
+    <div class="floating-dock dock-left">
+      <button type="button" class="dock-pill-btn js-cycle-theme" title="Đổi màu sắc: Sáng / Tối / Neon">
+        <span class="theme-dot"></span>
+        <span class="theme-cycle-label">Sáng</span>
+      </button>
+      <button type="button" class="dock-pill-btn js-cycle-ui" title="Đổi bố cục giao diện: UI 1 → UI 2 → UI 3 → UI 4 → UI 5">
+        <span class="ui-cycle-label">UI 1</span>
+      </button>
+      <button type="button" id="btn-replay-morph" class="dock-pill-btn" title="Phát lại hiệu ứng nạp">
+        <span>REPLAY MORPH</span>
+      </button>
+    </div>
+
+    <!-- Góc trên-phải: Mở Setup + Tắt Server -->
+    <div class="floating-dock dock-right">
+      <button type="button" id="btn-open-setup-top" class="dock-pill-btn" title="Mở bảng cấu hình (Phím 2)">
+        <span>CẤU HÌNH [2]</span>
+      </button>
+      <button type="button" id="btnShutdownStandby" class="dock-pill-btn danger-pill" title="Dừng hoàn toàn Python Server">
+        <span>⏹ Dừng Server</span>
+      </button>
+    </div>
+
+    <!-- Khối trung tâm Hero -->
+    <div class="hero-container">
+      <!-- 1. Morph Pill 3 bước -->
+      <div id="morph-box" class="morph-pill-box">
+        <div id="morph-pill" class="l4-morph-pill" data-anim="slide">
+          <div class="l4-track-card is-active" data-track="1">
+            <div class="l4-track-row">
+              <span class="l4-track-name">1 · Kiểm tra phân vùng Ext4 (Magic 0xEF53)</span>
+              <span class="l4-track-pct">0%</span>
+            </div>
+            <div class="l4-track-bar"><div class="l4-track-fill"></div></div>
+          </div>
+          <div class="l4-track-card" data-track="2">
+            <div class="l4-track-row">
+              <span class="l4-track-name">2 · Nạp System API: statx() &amp; FS_IOC_FIEMAP</span>
+              <span class="l4-track-pct">0%</span>
+            </div>
+            <div class="l4-track-bar"><div class="l4-track-fill"></div></div>
+          </div>
+          <div class="l4-track-card" data-track="3">
+            <div class="l4-track-row">
+              <span class="l4-track-name">3 · Khởi tạo 7 kịch bản đối chứng Ext4 ⇄ Ext3</span>
+              <span class="l4-track-pct">0%</span>
+            </div>
+            <div class="l4-track-bar"><div class="l4-track-fill"></div></div>
+          </div>
+        </div>
+        <div class="morph-ready-status">
+          <span class="status-dot-online"></span>
+          <span>Hệ thống đã sẵn sàng — Chọn chế độ làm việc hoặc kịch bản</span>
+        </div>
+      </div>
+
+      <!-- 2. Tiêu đề Hero -->
+      <header class="hero-brand">
+        <span class="hero-badge">ĐẠI HỌC BÁCH KHOA HÀ NỘI · BTL HỆ ĐIỀU HÀNH (ĐỀ TÀI 16)</span>
+        <h1 class="hero-title">EXT3 / EXT4 Inode &amp; Extent Visualizer</h1>
+        <p class="hero-desc">
+          Mô phỏng trực quan dòng chảy System Call từ User Space xuống Nhân Linux, mổ xẻ Inode 256B, Cây Extent và đối chứng trực tiếp trên Terminal.
+        </p>
+      </header>
+
+      <!-- 3. Cặp nút CTA viên thuốc -->
+      <div class="hero-actions">
+        <button type="button" id="btn-primary-cta" class="pill-cta pill-cta-primary">
+          Mở Workspace Phân Tích [1]
+        </button>
+        <button type="button" id="btn-open-setup" class="pill-cta pill-cta-secondary">
+          Cấu hình &amp; Kịch bản [2]
+        </button>
+      </div>
+
+      <!-- 4. Dòng thông số nhanh -->
+      <div class="hero-snapshot">
+        <span class="snapshot-item"><i class="snap-dot ok"></i>Filesystem: EXT4 (0xEF53)</span>
+        <span class="snapshot-item"><i class="snap-dot info"></i>Bố cục: <b id="snapshot-ui-name">UI 1</b></span>
+        <span class="snapshot-item"><i class="snap-dot ok"></i>Theme: <b id="snapshot-theme-name">Sáng</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       WORKSPACE PHÂN TÍCH CHÍNH (2 CỘT: TERMINAL + VISUAL ENGINE)
+       ====================================================================== -->
   <header class="app-header">
     <div class="header-left">
       <span class="hust-badge">HUST / ĐHBK HÀ NỘI</span>
       <h1 class="project-title">
-        EXT4 Kernel Internals & Data Flow Visualizer
-        <span>• Đề tài 16: Trích xuất Inode/Extent bằng System API</span>
+        EXT4 Kernel &amp; Extent Visualizer
+        <span>• Đề tài 16</span>
       </h1>
     </div>
     <div class="header-right">
-      <span class="kernel-tag">Linux 6.8+ • statx() + FS_IOC_FIEMAP</span>
-      <span class="kernel-tag" style="color: #10b981;">● Online (Ubuntu Native)</span>
+      <button type="button" id="btnBackStandby" class="dock-pill-btn new-ui-only" style="padding:4px 10px; font-size:11px;" title="Quay về màn hình Standby">
+        ← Standby
+      </button>
+      <button type="button" id="btnOpenSetupWs" class="dock-pill-btn new-ui-only" style="padding:4px 10px; font-size:11px;" title="Mở cửa sổ cấu hình (Phím 2)">
+        ⚙ Cấu hình [2]
+      </button>
+      <!-- Nút đổi Theme riêng (Sáng / Tối / Neon / Basic) - hiện trên mọi UI 1..5 -->
+      <button type="button" id="btnCycleThemeWs" class="theme-cycle-btn js-cycle-theme" title="Đổi bảng màu: Sáng → Tối → Neon → Basic">
+        <span class="theme-dot"></span>
+        <span class="theme-cycle-label">Sáng</span>
+      </button>
+      <!-- Nút đổi Bố cục UI (UI 1 -> 2 -> 3 -> 4 -> 5 -> 1) -->
+      <button type="button" id="btnCycleUiWs" class="ui-preset-btn js-cycle-ui" title="Đổi bố cục giao diện (UI 1 → UI 2 → UI 3 → UI 4 → UI 5 Mặc định cũ)">
+        <span class="ui-preset-dot"></span>
+        <span class="ui-cycle-label">UI 1</span>
+      </button>
+      <span class="kernel-tag" style="color: #10b981;">● Online</span>
       <button id="btnShutdown" class="shutdown-btn" title="Dừng hoàn toàn tiến trình Python Server và giải phóng tài nguyên">⏹ Dừng Server</button>
     </div>
   </header>
 
-  <!-- Main 2-Column Layout -->
   <main class="main-container">
 
     <!-- CỘT 1: TERMINAL MIRROR & THAO TÁC LỆNH -->
     <section class="left-pane">
       
-      <!-- Bộ chọn 4 Test Cases -->
+      <!-- Bộ chọn Chế độ Hệ tệp (Ext4 ⇄ Ext3) & 7 Test Cases -->
       <div class="case-selector-bar">
-        <div class="selector-label">Chọn Kịch Bản Kiểm Thử (Ext4 Test Suite)</div>
+        <div class="selector-top-row">
+          <div class="selector-label">7 Kịch Bản Kiểm Thử</div>
+          <div class="fs-mode-switch" title="Chuyển đổi trực tiếp giữa Ext4 và Ext3 để đối chứng">
+            <button type="button" class="fs-mode-btn active" data-fs-mode="ext4">Ext4 (Extent)</button>
+            <button type="button" class="fs-mode-btn" data-fs-mode="ext3">Ext3 (Indirect)</button>
+          </div>
+        </div>
         <div class="case-buttons-grid">
-          
           <button class="case-btn active" data-case="case1">
             <span class="title">Case 1: Contiguous File</span>
-            <span class="badge-pill success">100% Liên tục (1 Extent)</span>
+            <span class="badge-pill success" data-case-badge="case1">100% Liên tục (1 Extent)</span>
           </button>
-
           <button class="case-btn" data-case="case2">
             <span class="title">Case 2: Sparse File</span>
-            <span class="badge-pill warning">Lỗ hổng Hole (10MB/12KB)</span>
+            <span class="badge-pill warning" data-case-badge="case2">Lỗ hổng Hole (10MB/12KB)</span>
           </button>
-
           <button class="case-btn" data-case="case3">
             <span class="title">Case 3: Preallocation</span>
-            <span class="badge-pill info">fallocate UNWRITTEN</span>
+            <span class="badge-pill info" data-case-badge="case3">fallocate UNWRITTEN</span>
           </button>
-
           <button class="case-btn" data-case="case4">
             <span class="title">Case 4: Fragmented</span>
-            <span class="badge-pill danger">Phân mảnh 91.7% (12 Exts)</span>
+            <span class="badge-pill danger" data-case-badge="case4">Phân mảnh 91.7% (12 Exts)</span>
           </button>
-
+          <button class="case-btn" data-case="case5">
+            <span class="title">Case 5: Benchmark API</span>
+            <span class="badge-pill info" data-case-badge="case5">Hướng 1 • FIBMAP vs FIEMAP</span>
+          </button>
+          <button class="case-btn" data-case="case6">
+            <span class="title">Case 6: Live DELALLOC</span>
+            <span class="badge-pill warning" data-case-badge="case6">Hướng 1 • RAM Cache → Disk</span>
+          </button>
+          <button class="case-btn case-btn-wide" data-case="case7">
+            <span class="title">Case 7: Raw Disk Parser (.img)</span>
+            <span class="badge-pill success" data-case-badge="case7">Hướng 2 • Tự đọc byte thô Ext4/Ext3</span>
+          </button>
         </div>
       </div>
 
@@ -62,8 +198,9 @@
       <div class="control-bar">
         <div class="ctrl-btn-group">
           <button id="btnPlay" class="ctrl-btn primary" title="Chạy tự động">▶ Play</button>
-          <button id="btnPause" class="ctrl-btn" title="Tạm dừng">⏸ Pause</button>
-          <button id="btnNext" class="ctrl-btn" title="Bước tiếp theo (hoặc vòng lại bước 1)">⏭ Step</button>
+          <button id="btnPause" class="ctrl-btn" title="Tạm dừng để xem công thức">⏸ Pause</button>
+          <button id="btnPrev" class="ctrl-btn" title="Quay lại bước trước">⏮ Prev</button>
+          <button id="btnNext" class="ctrl-btn" title="Bước tiếp theo (tự dừng để đọc)">⏭ Step</button>
           <button id="btnReset" class="ctrl-btn" title="Chạy lại từ bước 1">↺ Reset</button>
         </div>
         <div class="ctrl-btn-group">
@@ -88,13 +225,11 @@
           <div class="terminal-title">bash • thanh@bkhn-ubuntu: ~/HDH/BTL</div>
           
           <div class="terminal-header-right">
-            <!-- Công tắc gạt mini: Tự xuống dòng (Wrap text) -->
             <label class="wrap-switch-container" title="Bật/Tắt tự động xuống dòng (Wrap text)">
               <span class="wrap-switch-label">Wrap text:</span>
               <input type="checkbox" id="termWrapToggle">
               <span class="wrap-switch-slider"></span>
             </label>
-
             <button id="btnClearTerm" class="term-btn" title="Xóa màn hình">Clear</button>
           </div>
         </div>
@@ -104,7 +239,8 @@
 
       <!-- Công cụ đối chứng nhanh dưới Terminal -->
       <div class="terminal-tools">
-        <span class="tool-label">Lệnh đối chứng:</span>
+        <span class="tool-label">Đối chứng:</span>
+        <button id="cmdRunLive" class="quick-cmd-btn live-btn" title="Gọi trực tiếp chương trình C thật trên Ubuntu (qua run.py)">⚡ Chạy C Thật</button>
         <button id="cmdInspect" class="quick-cmd-btn">./ext4_inspect</button>
         <button id="cmdFilefrag" class="quick-cmd-btn">filefrag -v</button>
         <button id="cmdDebugfs" class="quick-cmd-btn">debugfs stat</button>
@@ -112,18 +248,50 @@
 
     </section>
 
-    <!-- THANH KÉO CO GIÃN CHIỀU RỘNG (RESIZABLE SPLITTER GUTTER) -->
+    <!-- THANH KÉO CO GIÃN CHIỀU RỘNG -->
     <div class="gutter-resizer" id="gutterResizer" title="Nhấn giữ và kéo sang trái/phải để thay đổi chiều rộng Terminal">
       <div class="gutter-handle"></div>
     </div>
 
-    <!-- CỘT 2: VISUAL ENGINE (ĐỒ HỌA HỆ THỐNG & DÒNG CHẢY DỮ LIỆU) -->
+    <!-- CỘT 2: VISUAL ENGINE -->
     <section class="right-pane" id="rightPane">
 
-      <!-- Thanh công cụ Thu gọn / Mở rộng toàn bộ -->
-      <div class="pane-top-bar">
+      <!-- Dải Tóm tắt 4 chỉ số cốt lõi (chỉ hiện ở UI 1..4 để nhìn lướt qua là hiểu, đỡ ngợp) -->
+      <div class="workspace-summary-strip new-ui-only">
+        <div class="summary-metric">
+          <span class="lbl">Inode Target</span>
+          <span class="val" id="sumInodeVal">#1053889</span>
+        </div>
+        <div class="summary-metric">
+          <span class="lbl">Logic / Đĩa thực</span>
+          <span class="val" id="sumSizeVal">1.00 MiB / 1024 KiB</span>
+        </div>
+        <div class="summary-metric">
+          <span class="lbl" id="sumExtentsLabel">Số Extents</span>
+          <span class="val" id="sumExtentsVal">1 (Depth 0)</span>
+        </div>
+        <div class="summary-metric">
+          <span class="lbl">Độ phân mảnh</span>
+          <span class="val" id="sumFragVal">0.0% (0 gaps)</span>
+        </div>
+      </div>
+
+      <!-- Thanh chuyển Tab chống ngợp (chỉ hiện ở UI 1..4) -->
+      <div class="workspace-tabs-bar new-ui-only">
+        <div class="workspace-tabs-group">
+          <button type="button" class="ws-tab-btn active" data-ws-tab="cardPipeline">1. Pipeline</button>
+          <button type="button" class="ws-tab-btn" id="tabInodeBtn" data-ws-tab="cardInode">2. Inode &amp; Extent</button>
+          <button type="button" class="ws-tab-btn" data-ws-tab="cardBlocks">3. Bản đồ Block</button>
+          <button type="button" class="ws-tab-btn" data-ws-tab="cardCompare">4. Ext3 vs Ext4</button>
+          <button type="button" class="ws-tab-btn" data-ws-tab="all">Xem tất cả</button>
+        </div>
+        <span style="font-size:11px; color:var(--text-muted);">Chuyển tab để xem từng tầng (tránh rối mắt)</span>
+      </div>
+
+      <!-- Thanh công cụ Thu gọn / Mở rộng toàn bộ (cho UI 5 Classic) -->
+      <div class="pane-top-bar" id="classicPaneTopBar">
         <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">
-          Khung Đồ Họa & Cấu Trúc Khối Đĩa
+          Khung Đồ Họa &amp; Cấu Trúc Khối Đĩa
         </span>
         <div class="pane-view-toggle">
           <button id="btnExpandAll" class="view-btn">▼ Mở rộng tất cả</button>
@@ -131,87 +299,110 @@
         </div>
       </div>
 
-      <!-- PHÂN HỆ 1: Sơ đồ dòng chảy dữ liệu qua từng tầng HĐH (Pipeline Stepper) -->
+      <!-- PHÂN HỆ 1: Pipeline Stepper -->
       <div class="vis-card" id="cardPipeline">
         <div class="vis-card-header" data-toggle="cardPipeline">
           <div class="vis-card-title">
             <span class="card-toggle-arrow">▼</span>
-            <span>1. Data Packaging & Transit Pipeline</span>
-            <span class="tag">OS Architecture Flow</span>
+            <span id="cardPipelineTitle">1. Data Packaging &amp; Transit Pipeline</span>
+            <span class="tag" id="cardPipelineTag">EXT4 Architecture Flow</span>
           </div>
           <div class="header-right-tools">
             <span id="pipelineStepBadge" class="badge-pill info">Bước 1 / 5</span>
           </div>
         </div>
         <div class="vis-card-body">
-          <!-- Stepper timeline nodes -->
           <div id="pipelineNodes" class="pipeline-stepper"></div>
-
-          <!-- Inspector box chi tiết bước hiện tại -->
+          <!-- Ô Công thức Trực tiếp (Cập nhật đè tại chỗ cho Hướng 2 Raw On-Disk Parser) -->
+          <div id="pipelineFormulaBox" class="formula-live-box" style="display:none;">
+            <div class="formula-live-header">
+              <div class="formula-live-title">
+                <span class="formula-badge">LIVE FORMULA</span>
+                <span id="formulaLabel">Công thức tính tọa độ đĩa</span>
+              </div>
+              <div class="formula-live-controls">
+                <button type="button" id="btnFormulaPrev" class="formula-ctrl-btn" title="Bước trước">⏮ Lùi</button>
+                <button type="button" id="btnFormulaPause" class="formula-ctrl-btn primary" title="Dừng / Chạy tiếp">⏸ Dừng</button>
+                <button type="button" id="btnFormulaNext" class="formula-ctrl-btn" title="Bước tiếp theo">⏭ Tiếp</button>
+              </div>
+            </div>
+            <div class="formula-live-body">
+              <div class="formula-row">
+                <span class="formula-k">Công thức:</span>
+                <code id="formulaExpr" class="formula-v expr"></code>
+              </div>
+              <div class="formula-row">
+                <span class="formula-k">Thay số:</span>
+                <code id="formulaSub" class="formula-v sub"></code>
+              </div>
+              <div class="formula-row">
+                <span class="formula-k">Kết quả:</span>
+                <code id="formulaRes" class="formula-v res"></code>
+              </div>
+              <div id="formulaNote" class="formula-note"></div>
+            </div>
+          </div>
           <div class="pipeline-inspector">
             <div class="inspector-info">
               <h4 id="pipelineStepTitle">Đang nạp dữ liệu bước...</h4>
               <p id="pipelineStepDesc">Mô tả chi tiết cách dữ liệu được đóng gói và chuyển giao giữa các tầng.</p>
             </div>
-            <pre id="pipelineStepCode" class="inspector-code">// Struct & Syscall Code</pre>
+            <pre id="pipelineStepCode" class="inspector-code">// Struct &amp; Syscall Code</pre>
           </div>
         </div>
       </div>
 
-      <!-- PHÂN HỆ 2: Inode 256B & Cây Extent Tree Explorer -->
+      <!-- PHÂN HỆ 2: Inode 256B & Cây Extent -->
       <div class="vis-card" id="cardInode">
         <div class="vis-card-header" data-toggle="cardInode">
           <div class="vis-card-title">
             <span class="card-toggle-arrow">▼</span>
-            <span>2. Cấu Trúc Inode (256 Bytes) & Cây Extent (H-Tree)</span>
-            <span class="tag">EXT4 Disk Metadata</span>
+            <span id="cardInodeTitle">2. Cấu Trúc Inode (256 Bytes) &amp; Cây Extent (H-Tree)</span>
+            <span class="tag" id="cardInodeTag">EXT4 Disk Metadata</span>
           </div>
           <div class="header-right-tools">
-            <span style="font-size: 10.5px; color: var(--text-muted);">statx() + FS_IOC_FIEMAP</span>
+            <span id="cardInodeSub" style="font-size: 10.5px; color: var(--text-muted);">statx() + FS_IOC_FIEMAP</span>
           </div>
         </div>
         <div class="vis-card-body">
           <div class="inode-extent-grid">
-            
-            <!-- Inode Field Inspector -->
             <div class="inode-box">
               <div class="inode-box-header">
                 <span>Cấu trúc Inode trên đĩa</span>
-                <span style="color:#10b981;">256 Bytes</span>
+                <span id="inodeSizeBadge" style="color:#10b981;">256 Bytes</span>
               </div>
               <table class="inode-table">
                 <tbody id="inodeTableBody"></tbody>
               </table>
             </div>
 
-            <!-- Extent Tree Inspector -->
             <div class="extent-tree-box">
               <div class="inode-box-header">
-                <span>Cây Extent (i_data Root)</span>
-                <span style="color:#8b5cf6;">60 Bytes Root Node</span>
+                <span id="treeBoxTitle">Cây Extent (i_data Root)</span>
+                <span id="treeBoxSub" style="color:#8b5cf6;">60 Bytes Root Node</span>
               </div>
               <div id="extentTreeHeader" class="tree-header-card"></div>
-              <div style="font-size:10.5px; font-weight:600; color:var(--text-muted); margin-top:2px;">
+              <div id="treeListLabel" style="font-size:10.5px; font-weight:600; color:var(--text-muted); margin-top:2px;">
                 Danh sách Node lá (Extents Mapping):
               </div>
               <div id="extentTreeLeaves" class="tree-leaf-list"></div>
             </div>
-
           </div>
         </div>
       </div>
 
-      <!-- PHÂN HỆ 3: Bản đồ Khối Vật Lý trên Đĩa (Physical Disk Blocks Visualizer) -->
+      <!-- PHÂN HỆ 3: Bản đồ Khối Vật Lý -->
       <div class="vis-card" id="cardBlocks">
         <div class="vis-card-header" data-toggle="cardBlocks">
           <div class="vis-card-title">
             <span class="card-toggle-arrow">▼</span>
-            <span>3. Bản Đồ Khối Vật Lý & Quản Lý Đĩa (Block Allocation Map)</span>
-            <span class="tag">Storage Layout</span>
+            <span id="cardBlocksTitle">3. Bản Đồ Khối Vật Lý &amp; Quản Lý Đĩa (Block Allocation Map)</span>
+            <span class="tag" id="cardBlocksTag">Storage Layout</span>
           </div>
           <div class="header-right-tools">
             <div class="disk-legend">
               <div class="legend-item"><span class="legend-swatch swatch-contiguous"></span> Written</div>
+              <div class="legend-item"><span class="legend-swatch swatch-indirect"></span> Indirect Meta (Ext3)</div>
               <div class="legend-item"><span class="legend-swatch swatch-sparse"></span> Hole</div>
               <div class="legend-item"><span class="legend-swatch swatch-unwritten"></span> UNWRITTEN</div>
               <div class="legend-item"><span class="legend-swatch swatch-fragment"></span> Gap</div>
@@ -221,16 +412,15 @@
         <div class="vis-card-body">
           <div class="disk-layout-container">
             <div style="font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between;">
-              <span>Trục Khối Logic [LBN 0..N] ➔ Ánh xạ Khối Vật lý trên đĩa [PBN]</span>
+              <span id="cardBlocksSub">Trục Khối Logic [LBN 0..N] ➔ Ánh xạ Khối Vật lý trên đĩa [PBN]</span>
               <span>Rê chuột vào từng khối để xem chi tiết Sector và Offset</span>
             </div>
-            <!-- Dải băng trực quan hóa các blocks -->
             <div id="diskBlockStrip" class="block-strip"></div>
           </div>
         </div>
       </div>
 
-      <!-- PHÂN HỆ 4: Bộ so sánh đối chứng Ext3 vs Ext4 ("Thiên biến vạn hóa") -->
+      <!-- PHÂN HỆ 4: So sánh Ext3 vs Ext4 -->
       <div class="vis-card" id="cardCompare">
         <div class="vis-card-header" data-toggle="cardCompare">
           <div class="vis-card-title">
@@ -239,7 +429,7 @@
             <span class="tag">Comparative Analysis</span>
           </div>
           <div class="header-right-tools">
-            <span style="font-size:10.5px; color:#10b981;">Tối ưu I/O Metadata</span>
+            <span id="cardCompareActiveBadge" style="font-size:10.5px; color:#10b981; font-weight:600;">Đang xem: EXT4</span>
           </div>
         </div>
         <div class="vis-card-body">
@@ -254,11 +444,259 @@
 
   </main>
 
+  <!-- ======================================================================
+       SETUP LAYOUT 2 (CỬA SỔ NỔI 2:8 — SIDEBAR TRÁI + CONTENT PHẢI)
+       ====================================================================== -->
+  <div id="setup-backdrop" class="setup-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="setup-window">
+      <header class="setup-header">
+        <div class="setup-header-left">
+          <h2 id="setup-modal-title" class="setup-heading">Cấu hình &amp; Điều khiển Mô phỏng Ext4</h2>
+          <span class="setup-sub">Chọn chế độ giao diện (UI 1–5), kịch bản kiểm thử và tham số hiển thị</span>
+        </div>
+        <div class="setup-header-right">
+          <button type="button" id="btn-setup-launch" class="btn-setup-primary">Vào Workspace [1]</button>
+          <button type="button" id="btn-close-setup-x" class="btn-setup-close" aria-label="Đóng">×</button>
+        </div>
+      </header>
+
+      <div class="setup-body">
+        <aside class="setup-sidebar">
+          <div class="setup-nav-group">
+            <div class="setup-nav-group-title">CHUNG</div>
+            <button type="button" class="setup-nav-item active" data-pane="pane-overview">
+              <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Tổng quan &amp; Kịch bản</span>
+            </button>
+            <button type="button" class="setup-nav-item" data-pane="pane-display">
+              <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              <span>Giao diện (UI 1–5)</span>
+            </button>
+          </div>
+
+          <div class="setup-nav-group">
+            <div class="setup-nav-group-title">HỆ THỐNG TỆP</div>
+            <button type="button" class="setup-nav-item" data-pane="pane-params">
+              <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+              <span>Tham số &amp; Tốc độ</span>
+            </button>
+            <button type="button" class="setup-nav-item" data-pane="pane-about">
+              <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Hướng dẫn &amp; Phím tắt</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="setup-content">
+          <!-- PANE 1: Tổng quan & Chọn Kịch bản -->
+          <section id="pane-overview" class="setup-pane active">
+            <div class="pane-header">
+              <h3 class="pane-title">Tổng quan &amp; Kịch bản Kiểm thử</h3>
+              <p class="pane-subtitle">Thông số trực tiếp từ bộ test suite ext4 và điều khiển hiển thị Terminal.</p>
+            </div>
+
+            <div class="companion-box">
+              <div class="companion-header">
+                <span class="companion-tag">EXT4 TELEMETRY // KỊCH BẢN ĐANG CHỌN</span>
+                <span class="companion-title">Trạng thái mục tiêu</span>
+              </div>
+              <div class="info-grid-3col">
+                <div class="info-cell">
+                  <span class="info-lbl">ĐỐI TƯỢNG INODE</span>
+                  <span class="info-val" id="setupTelInode">Inode 1053889</span>
+                </div>
+                <div class="info-cell">
+                  <span class="info-lbl">SỐ EXTENTS</span>
+                  <span class="info-val val-ok" id="setupTelExtents">1 Extent(s)</span>
+                </div>
+                <div class="info-cell">
+                  <span class="info-lbl">PHÂN MẢNH ĐĨA</span>
+                  <span class="info-val" id="setupTelFrag">0.0%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="setup-list">
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">Hệ thống tệp đang mô phỏng</div>
+                  <div class="setup-row-desc">Chuyển đổi tức thì giữa Ext4 (Extent Tree) và Ext3 (Indirect Pointers).</div>
+                </div>
+                <div class="segmented" id="setupFsModeSeg">
+                  <button type="button" class="seg-btn active" data-fs-mode="ext4">Ext4 (Extent)</button>
+                  <button type="button" class="seg-btn" data-fs-mode="ext3">Ext3 (Indirect)</button>
+                </div>
+              </div>
+              <div class="setup-row" style="flex-direction:column; align-items:flex-start;">
+                <div>
+                  <div class="setup-row-title">Chọn nhanh Kịch bản Kiểm thử (1–7)</div>
+                  <div class="setup-row-desc">Đồng bộ ngay với cửa sổ Terminal và các sơ đồ cấu trúc đĩa.</div>
+                </div>
+                <div class="segmented" id="setupCaseSeg" style="margin-top:8px;">
+                  <button type="button" class="seg-btn active" data-setup-case="case1">1. Contiguous</button>
+                  <button type="button" class="seg-btn" data-setup-case="case2">2. Sparse</button>
+                  <button type="button" class="seg-btn" data-setup-case="case3">3. Prealloc</button>
+                  <button type="button" class="seg-btn" data-setup-case="case4">4. Fragmented</button>
+                  <button type="button" class="seg-btn" data-setup-case="case5">5. Benchmark</button>
+                  <button type="button" class="seg-btn" data-setup-case="case6">6. DELALLOC</button>
+                  <button type="button" class="seg-btn" data-setup-case="case7">7. Raw Parser</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dialog-card">
+              <div class="card-switch-row">
+                <div>
+                  <div class="dialog-card-title">Tự động xuống dòng Terminal (Wrap text)</div>
+                  <div class="dialog-card-desc">Bật để ngắt dòng vừa khung; tắt để giữ thẳng cột bảng vẽ ASCII của ext4_inspect.</div>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="setupWrapToggle">
+                  <span class="ios-slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANE 2: Giao diện (Bố cục UI 1..5 & Theme Sáng/Tối/Neon tách riêng) -->
+          <section id="pane-display" class="setup-pane">
+            <div class="pane-header">
+              <h3 class="pane-title">Bố cục UI (1–5) &amp; Theme Màu</h3>
+              <p class="pane-subtitle">Tách riêng hai tùy chọn: thay đổi cách sắp xếp bố cục (UI) và đổi bảng màu (Sáng / Tối / Neon).</p>
+            </div>
+
+            <div class="setup-list">
+              <div class="setup-row" style="flex-direction:column; align-items:flex-start;">
+                <div>
+                  <div class="setup-row-title">Bố cục giao diện (UI Layout 1–5)</div>
+                  <div class="setup-row-desc">UI 1–4 là các bố cục mới; UI 5 khôi phục nguyên bản giao diện cũ ban đầu.</div>
+                </div>
+                <div class="segmented" style="margin-top:8px;">
+                  <button type="button" class="seg-btn" data-set-ui="ui1">UI 1 · Standby+Tab</button>
+                  <button type="button" class="seg-btn" data-set-ui="ui2">UI 2 · Đảo cột</button>
+                  <button type="button" class="seg-btn" data-set-ui="ui3">UI 3 · Trình chiếu</button>
+                  <button type="button" class="seg-btn" data-set-ui="ui4">UI 4 · Lưới 2×2</button>
+                  <button type="button" class="seg-btn" data-set-ui="ui5">UI 5 · Mặc định cũ</button>
+                </div>
+              </div>
+
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">Chủ đề màu sắc (Theme)</div>
+                  <div class="setup-row-desc">Áp dụng độc lập cho mọi bố cục UI 1–5 (Sáng, Tối, Neon hoặc Basic gốc).</div>
+                </div>
+                <div class="segmented" id="seg-theme-group">
+                  <button type="button" class="seg-btn" data-set-theme="light">Sáng</button>
+                  <button type="button" class="seg-btn" data-set-theme="dark">Tối</button>
+                  <button type="button" class="seg-btn" data-set-theme="neon">Neon</button>
+                  <button type="button" class="seg-btn" data-set-theme="basic">Basic</button>
+                </div>
+              </div>
+
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">Hiệu ứng chuyển thẻ Pill Morph</div>
+                  <div class="setup-row-desc">Kiểu trượt dọc (Slide) hoặc lật 3D (Flip) cho thanh nạp màn hình Standby 4.</div>
+                </div>
+                <div class="segmented" id="seg-anim-group">
+                  <button type="button" class="seg-btn active" data-set-anim="slide">Slide</button>
+                  <button type="button" class="seg-btn" data-set-anim="flip">Flip 3D</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANE 3: Tham số & Tốc độ -->
+          <section id="pane-params" class="setup-pane">
+            <div class="pane-header">
+              <h3 class="pane-title">Tham số Kernel &amp; Tốc độ Mô phỏng</h3>
+              <p class="pane-subtitle">Tinh chỉnh tốc độ chạy Pipeline và quan sát giới hạn cấu trúc Extent trên Ext4.</p>
+            </div>
+
+            <div class="dialog-card">
+              <div class="slider-row">
+                <div class="slider-head">
+                  <span class="slider-label">Tốc độ chạy Pipeline &amp; Terminal</span>
+                  <span class="val-pill" id="val-setup-speed">1.0x</span>
+                </div>
+                <input type="range" id="range-setup-speed" class="setup-range" min="0" max="3" step="1" value="1">
+                <div class="slider-ticks"><span>0.5x (Chậm)</span><span>1.0x (Chuẩn)</span><span>2.0x (Nhanh)</span><span>4.0x (Tức thì)</span></div>
+              </div>
+            </div>
+
+            <div class="companion-box">
+              <div class="companion-header">
+                <span class="companion-tag">EXT4 SPECS // THÔNG SỐ KỸ THUẬT</span>
+                <span class="companion-title">Block 4096 Bytes</span>
+              </div>
+              <div class="info-grid-3col">
+                <div class="info-cell">
+                  <span class="info-lbl">INODE SIZE</span>
+                  <span class="info-val">256 Bytes</span>
+                </div>
+                <div class="info-cell">
+                  <span class="info-lbl">ROOT ENTRIES (i_data)</span>
+                  <span class="info-val">Tối đa 4 Extents</span>
+                </div>
+                <div class="info-cell">
+                  <span class="info-lbl">LEAF BLOCK (4KB)</span>
+                  <span class="info-val">340 Extents / Block</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANE 4: Hướng dẫn nhanh -->
+          <section id="pane-about" class="setup-pane">
+            <div class="pane-header">
+              <h3 class="pane-title">Hướng dẫn nhanh &amp; Phím tắt</h3>
+              <p class="pane-subtitle">Thao tác trình bày nhanh trên máy Ubuntu và Windows.</p>
+            </div>
+
+            <div class="setup-list">
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">Phím tắt điều hướng</div>
+                  <div class="setup-row-desc">Vào Workspace, mở Cấu hình hoặc đóng cửa sổ bằng bàn phím.</div>
+                </div>
+                <span class="key-badge">1 · 2 · ESC</span>
+              </div>
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">So sánh với giao diện ban đầu</div>
+                  <div class="setup-row-desc">Bấm nút UI ở góc trên-phải tới nấc <b>UI 5 · Mặc định</b> để xem nguyên bản gốc.</div>
+                </div>
+                <span class="key-badge">UI 1 → UI 5</span>
+              </div>
+              <div class="setup-row">
+                <div>
+                  <div class="setup-row-title">Tắt Python Server sạch sẽ</div>
+                  <div class="setup-row-desc">Bấm nút <b>⏹ Dừng Server</b> trên Header trước khi đóng trình duyệt.</div>
+                </div>
+                <span class="key-badge">/shutdown</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="setup-footer">
+        <button type="button" id="btn-close-setup" class="btn-setup-secondary">Đóng [ESC]</button>
+        <button type="button" id="btn-footer-launch" class="btn-setup-primary">Vào Workspace [1]</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Toast thông báo chuyển chế độ -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
   <!-- Scripts -->
-  <script src="js/data.js"></script>
-  <script src="js/terminal.js"></script>
-  <script src="js/pipeline.js"></script>
-  <script src="js/visualizer.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data.js?v=20261203f"></script>
+  <script src="js/data-ext3.js?v=20261203f"></script>
+  <script src="js/terminal.js?v=20261203f"></script>
+  <script src="js/pipeline.js?v=20261203f"></script>
+  <script src="js/visualizer.js?v=20261203f"></script>
+  <script src="js/ui-kit.js?v=20261203f"></script>
+  <script src="js/app.js?v=20261203f"></script>
 </body>
 </html>

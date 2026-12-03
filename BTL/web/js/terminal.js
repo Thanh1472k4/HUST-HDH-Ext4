@@ -7,6 +7,8 @@ class TerminalMirror {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
     this.isTyping = false;
+    this._timerId = null;
+    this._runToken = 0;
     this.speedMultiplier = 1;
     this.promptPrefix = '<span class="terminal-prompt">thanh@bkhn-ubuntu</span>:<span class="terminal-path">~/HDH/BTL</span>$ ';
   }
@@ -15,8 +17,17 @@ class TerminalMirror {
     this.speedMultiplier = multiplier;
   }
 
-  clear() {
+  _cancelPending() {
+    this._runToken++;
+    if (this._timerId) {
+      clearTimeout(this._timerId);
+      this._timerId = null;
+    }
     this.isTyping = false;
+  }
+
+  clear() {
+    this._cancelPending();
     this.container.innerHTML = `<div>Chào mừng đến với EXT4 Terminal Inspector. Hãy chọn một Test Case bên trên để bắt đầu mô phỏng thời gian thực.</div><br>`;
     this.appendPrompt();
   }
@@ -34,7 +45,8 @@ class TerminalMirror {
   }
 
   typeCommand(cmdText, outputLines, onDone) {
-    if (this.isTyping) return;
+    this._cancelPending();
+    const myToken = this._runToken;
     this.isTyping = true;
 
     // Remove active cursor on old prompt
@@ -51,27 +63,29 @@ class TerminalMirror {
     let charIndex = 0;
 
     const typeChar = () => {
+      if (myToken !== this._runToken) return;
       if (charIndex < cmdText.length) {
         typedSpan.textContent += cmdText[charIndex];
         charIndex++;
         this.scrollToBottom();
-        setTimeout(typeChar, Math.max(10, 35 / this.speedMultiplier));
+        this._timerId = setTimeout(typeChar, Math.max(10, 35 / this.speedMultiplier));
       } else {
         cursor.remove();
-        this.streamOutput(outputLines, onDone);
+        this.streamOutput(outputLines, onDone, myToken);
       }
     };
 
     typeChar();
   }
 
-  streamOutput(outputLines, onDone) {
+  streamOutput(outputLines, onDone, token = this._runToken) {
     let lineIdx = 0;
     const outputContainer = document.createElement('div');
     outputContainer.className = 'term-output-block';
     this.container.appendChild(outputContainer);
 
     const printNextLine = () => {
+      if (token !== this._runToken) return;
       if (lineIdx < outputLines.length) {
         const line = outputLines[lineIdx];
         const lineDiv = document.createElement('div');
@@ -79,15 +93,16 @@ class TerminalMirror {
         outputContainer.appendChild(lineDiv);
         this.scrollToBottom();
         lineIdx++;
-        setTimeout(printNextLine, Math.max(8, 25 / this.speedMultiplier));
+        this._timerId = setTimeout(printNextLine, Math.max(8, 25 / this.speedMultiplier));
       } else {
+        this._timerId = null;
         this.isTyping = false;
         this.appendPrompt();
         if (onDone) onDone();
       }
     };
 
-    setTimeout(printNextLine, 100 / this.speedMultiplier);
+    this._timerId = setTimeout(printNextLine, 100 / this.speedMultiplier);
   }
 
   formatAnsiColor(text) {
@@ -101,28 +116,28 @@ class TerminalMirror {
 
     // Header boxes
     if (out.includes('╔') || out.includes('╚') || out.includes('║') || out.includes('HỆ ĐIỀU HÀNH')) {
-      return `<span style="color: #38bdf8; font-weight: bold;">${out}</span>`;
+      return `<span class="term-box">${out}</span>`;
     }
     if (out.startsWith('>> Đang phân tích')) {
-      return `<span style="color: #f59e0b; font-weight: bold;">${out}</span>`;
+      return `<span class="term-target">${out}</span>`;
     }
     if (out.startsWith('[1]') || out.startsWith('[2]') || out.startsWith('[3]') || out.startsWith('[4]')) {
-      return `<span style="color: #10b981; font-weight: bold; text-decoration: underline;">${out}</span>`;
+      return `<span class="term-section">${out}</span>`;
     }
     if (out.includes('HOÀN HẢO')) {
-      return `<span style="color: #34d399; font-weight: bold;">${out}</span>`;
+      return `<span class="term-ok">${out}</span>`;
     }
     if (out.includes('BỊ PHÂN MẢNH') || out.includes('LỖ HỔNG')) {
-      return `<span style="color: #f87171; font-weight: bold;">${out}</span>`;
+      return `<span class="term-warn">${out}</span>`;
     }
     if (out.includes('UNWRITTEN')) {
-      return `<span style="color: #60a5fa; font-weight: bold;">${out}</span>`;
+      return `<span class="term-info">${out}</span>`;
     }
     if (out.includes('filefrag') || out.includes('debugfs')) {
-      return `<span style="color: #a78bfa;">${out}</span>`;
+      return `<span class="term-cmd">${out}</span>`;
     }
 
-    return `<span style="color: #94a3b8;">${out}</span>`;
+    return `<span class="term-text">${out}</span>`;
   }
 }
 

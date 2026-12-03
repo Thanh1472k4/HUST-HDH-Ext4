@@ -552,5 +552,538 @@ frag_rate = ((float)gaps / total_extents) * 100.0f; // 91.7%`
 // sudo e4defrag /home/thanh/ext4_test_suite/case4_fragmented.dat`
       }
     ]
+  },
+
+  case5: {
+    id: "case5",
+    isBenchmark: true,
+    name: "Case 5: Benchmark System API (FIBMAP vs FS_IOC_FIEMAP)",
+    path: "/home/thanh/ext4_test_suite/case1_contiguous.dat",
+    command: "sudo /home/thanh/ext4_test_suite/ext4_inspect --benchmark /home/thanh/ext4_test_suite/case1_contiguous.dat",
+    badge: "256 Syscalls vs 2",
+    badgeColor: "info",
+    description: "Hướng 1 (Đa System API & Benchmark): Tự viết vòng lặp đo thời gian clock_gettime() và đếm số lần chuyển ngữ cảnh Ring 3 ↔ Ring 0 giữa ioctl(FIBMAP) cũ (từng block) và ioctl(FS_IOC_FIEMAP) mới (theo dải Extent).",
+    layerLabels: [
+      "1. Chuẩn bị Test",
+      "2. FIBMAP O(N)",
+      "3. FIEMAP O(1)",
+      "4. Phân mảnh đa chiều",
+      "5. Kết luận Benchmark"
+    ],
+    filesystem: {
+      magic: "0xEF53",
+      type: "EXT4 (Benchmark System API trên /dev/sda2)",
+      blockSize: 4096,
+      totalBlocks: 5115796,
+      freeBlocks: 1078593,
+      totalInodes: 1310720,
+      freeInodes: 1109170
+    },
+    metadata: {
+      inode: 1053889,
+      mode: "-rw-rw-r--",
+      modeOctal: "0664",
+      owner: "thanh (1000) / thanh (1000)",
+      links: 1,
+      sizeBytes: 1048576,
+      sizeHuman: "1.00 MiB",
+      sectors512: 2048,
+      diskSizeHuman: "1024 KiB",
+      optimalIoSize: 4096,
+      timestamps: {
+        btime: "2026-11-12 15:37:06.899322513",
+        atime: "2026-11-12 15:37:06.899322513",
+        mtime: "2026-12-02 12:02:17.516450250",
+        ctime: "2026-12-02 12:02:17.516450250"
+      }
+    },
+    extentTree: {
+      header: {
+        magic: "0xF30A",
+        entries: 1,
+        maxEntries: 4,
+        depth: 0,
+        generation: 0
+      },
+      extents: [
+        {
+          index: 0,
+          logicalStart: 0,
+          logicalEnd: 255,
+          physicalStart: 4528896,
+          physicalEnd: 4529151,
+          lengthBlocks: 256,
+          lengthBytes: 1048576,
+          flags: ["LAST", "FIEMAP_2_CALLS"],
+          status: "WRITTEN",
+          isLast: true
+        }
+      ]
+    },
+    evaluation: {
+      totalBlocks: 256,
+      gaps: 0,
+      fragRate: "0.0% (256 Syscalls vs 2)",
+      status: "FS_IOC_FIEMAP GIẢM 254 LẦN CHUYỂN NGỮ CẢNH"
+    },
+    ext3Comparison: {
+      mechanism: "ioctl(FIBMAP) từng block 32-bit (yêu cầu CAP_SYS_RAWIO / root)",
+      directBlocks: 12,
+      indirectBlocks1: 244,
+      indirectBlocks2: 0,
+      indirectBlocks3: 0,
+      metadataBlocksNeeded: 1,
+      metadataBytes: 4096,
+      ext4MetadataBytes: 12,
+      savedPercent: "99.7%",
+      explanation: "FIBMAP phải lặp 256 lần chuyển Ring 3 ↔ Ring 0 để hỏi từng block (tốn chi phí context switch và đòi hỏi quyền root). FS_IOC_FIEMAP chỉ tốn đúng 2 syscalls với quyền user thường!"
+    },
+    pipelineSteps: [
+      {
+        step: 1,
+        title: "1. Mở File & Khởi Tạo Bộ Đếm Thời Gian Nanosecond",
+        sub: "clock_gettime(CLOCK_MONOTONIC) tại User Space",
+        detail: "Mở case1_contiguous.dat (1.00 MiB = 256 blocks × 4096B). Chuẩn bị bộ đếm thời gian độ phân giải microsecond/nanosecond để đo chính xác độ trễ của hai cơ chế ioctl.",
+        formula: {
+          label: "Công thức 1: Tính tổng số Block cần khảo sát",
+          expr: "N_blocks = ceil(stx_size / block_size)",
+          substituted: "N_blocks = 1,048,576 / 4096",
+          result: "256 logical blocks (1.00 MiB)",
+          note: "Nếu là file 100 MiB thì N = 25,600 blocks — chênh lệch giữa O(N) và O(1) sẽ tăng lên hàng trăm lần!"
+        },
+        structCode: `static double now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
+}`
+      },
+      {
+        step: 2,
+        title: "2. Chạy Vòng Lặp FIBMAP (Cơ chế cũ O(N))",
+        sub: "256 lần nhảy Ring 3 ↔ Ring 0 (Yêu cầu sudo)",
+        detail: "Gọi vòng lặp for từ block 0 đến 255. Mỗi vòng thực hiện 1 syscall ioctl(fd, FIBMAP, &blk) để hỏi Kernel tọa độ vật lý của đúng 1 block đơn lẻ (giới hạn 32-bit, bắt buộc CAP_SYS_RAWIO).",
+        formula: {
+          label: "Công thức 2: Chi phí chuyển ngữ cảnh của FIBMAP",
+          expr: "Syscalls_FIBMAP = N_blocks (mỗi block 1 lần trap Ring 3 -> Ring 0)",
+          substituted: "for (i = 0; i < 256; i++) ioctl(fd, FIBMAP, &blk);",
+          result: "256 syscalls | Chỉ hỗ trợ địa chỉ 32-bit | Cần root",
+          note: "Mỗi lần syscall đều phải lưu thanh ghi, đổi stack sang Kernel Mode và kiểm tra bảo mật -> tích tụ độ trễ lớn."
+        },
+        structCode: `for (uint64_t i = 0; i < 256; i++) {
+    int blk = (int)i;
+    if (ioctl(fd, FIBMAP, &blk) < 0) { /* EPERM nếu không có sudo */ }
+    fibmap_syscalls++;
+}`
+      },
+      {
+        step: 3,
+        title: "3. Chạy FS_IOC_FIEMAP (Cơ chế mới O(1))",
+        sub: "Chỉ đúng 2 lần nhảy Ring 3 ↔ Ring 0 (User thường)",
+        detail: "Lần 1 thăm dò số lượng Extent (fm_extent_count = 0) -> Kernel trả về 1. Lần 2 nhận trọn dải [0..255 -> 4528896..4529151]. Không cần quyền root, hỗ trợ 64-bit và các cờ Ext4.",
+        formula: {
+          label: "Công thức 3: Chi phí chuyển ngữ cảnh của FS_IOC_FIEMAP",
+          expr: "Syscalls_FIEMAP = 2 (1 Probe + 1 Fetch trọn cây Extent)",
+          substituted: "ioctl(fd, FS_IOC_FIEMAP, &probe) + ioctl(fd, FS_IOC_FIEMAP, fm)",
+          result: "2 syscalls | Thời gian đo thực tế: ~13.8 µs | User thường chạy OK",
+          note: "Bất kể file 1 MB hay 10 GB liên tục, FS_IOC_FIEMAP vẫn chỉ tốn đúng 2 syscalls!"
+        },
+        structCode: `// Two-phase FIEMAP: chỉ 2 lần gọi Kernel
+ioctl(fd, FS_IOC_FIEMAP, &fiemap_probe); // Trả về fm_mapped_extents = 1
+ioctl(fd, FS_IOC_FIEMAP, fiemap);        // Trả trọn dải 256 blocks`
+      },
+      {
+        step: 4,
+        title: "4. Thuật Toán Phân Mảnh Đa Chiều",
+        sub: "Tính Max Contiguous Run, ΔPBN & Tiết kiệm Metadata",
+        detail: "Thay vì chỉ đếm Gaps đơn thuần, thuật toán tự duyệt mảng extent để tính chuỗi liên tục dài nhất (256 blks), khoảng nhảy đầu từ trung bình ΔPBN (0.0 blks) và % tiết kiệm metadata (99.7%).",
+        formula: {
+          label: "Công thức 4: Các chỉ số phân mảnh đa chiều",
+          expr: "ΔPBN = Σ|curr.phys_start - (prev.phys_end + 1)| / gaps ;  Meta_Saved = (1 - 12/4096) × 100%",
+          substituted: "MaxRun = 256 blks ;  ΔPBN = 0.0 ;  Ext3 = 4096 B vs Ext4 = 12 B",
+          result: "Tiết kiệm 99.7% Metadata | Độ liên tục 100%",
+          note: "Kết hợp đa chỉ số giúp đánh giá chính xác cả hiệu năng đọc tuần tự lẫn chi phí seek đầu từ."
+        },
+        structCode: `// Tính trong compute_frag_metrics():
+// • Max Contiguous Run     : 256 blocks (~1024 KiB)
+// • Avg Seek Distance ΔPBN : 0.0 blocks / lần nhảy
+// • Ext3 Meta vs Ext4 Meta : 4096 B vs 12 B (Tiết kiệm 99.7%)`
+      },
+      {
+        step: 5,
+        title: "5. Tổng Kết Đối Chứng Hiệu Năng Ring 3 ↔ Ring 0",
+        sub: "Chứng minh thực nghiệm sự vượt trội của Extent API",
+        detail: "Với file 1 MB: FS_IOC_FIEMAP giảm 254 lần chuyển ngữ cảnh so với FIBMAP (giảm ~99.2% số syscall). Số liệu đo thật bằng clock_gettime được in trực tiếp trong bảng đối chứng.",
+        formula: {
+          label: "Công thức 5: Tỷ lệ giảm chuyển ngữ cảnh System Call",
+          expr: "Reduction = (FIBMAP_calls - FIEMAP_calls) / FIBMAP_calls × 100%",
+          substituted: "Reduction = (256 - 2) / 256 × 100%",
+          result: "Giảm 254 syscalls (99.2% số lần chuyển Ring 3 ↔ Ring 0)",
+          note: "Bấm nút '⚡ Chạy C Thật (Ubuntu)' bên dưới Terminal để chạy binary ext4_inspect trực tiếp!"
+        },
+        structCode: `// FIBMAP (từng block)  : 256 syscalls | O(N), 32-bit, cần sudo
+// FS_IOC_FIEMAP (dải)  :   2 syscalls | O(1), 64-bit, user thường
+// => Giảm 254 lần chuyển ngữ cảnh Ring 3 <-> Ring 0!`
+      }
+    ]
+  },
+
+  case6: {
+    id: "case6",
+    id_short: "DELALLOC",
+    isDelalloc: true,
+    name: "Case 6: Live DELALLOC (RAM Page Cache -> Disk)",
+    path: "/home/thanh/ext4_test_suite/case_delalloc_live.dat",
+    command: "./ext4_inspect --delalloc-demo /home/thanh/ext4_test_suite/case_delalloc_live.dat",
+    badge: "RAM Cache -> Disk",
+    badgeColor: "warning",
+    description: "Hướng 1 (Bắt sống Delayed Allocation): Vừa write() 256 KiB xong lập tức gọi FIEMAP với --no-sync (fm_flags = 0) để bắt cờ DELALLOC khi dữ liệu còn trên RAM (fe_physical = 0), rồi gọi fsync() để thấy Physical Block thật.",
+    layerLabels: [
+      "1. write() 256 KiB",
+      "2. --no-sync (RAM)",
+      "3. Bắt cờ DELALLOC",
+      "4. fsync() Flush",
+      "5. Physical Block thật"
+    ],
+    filesystem: {
+      magic: "0xEF53",
+      type: "EXT4 (Delayed Allocation Enabled - mặc định Linux)",
+      blockSize: 4096,
+      totalBlocks: 5115796,
+      freeBlocks: 1076144,
+      totalInodes: 1310720,
+      freeInodes: 1109165
+    },
+    metadata: {
+      inode: 1053895,
+      mode: "-rw-rw-r--",
+      modeOctal: "0664",
+      owner: "thanh (1000) / thanh (1000)",
+      links: 1,
+      sizeBytes: 262144,
+      sizeHuman: "256.00 KiB",
+      sectors512: 512,
+      diskSizeHuman: "256 KiB",
+      optimalIoSize: 4096,
+      timestamps: {
+        btime: "2026-12-02 23:57:55.102441800",
+        atime: "2026-12-02 23:57:55.102441800",
+        mtime: "2026-12-02 23:57:55.104112920",
+        ctime: "2026-12-02 23:57:55.104112920"
+      }
+    },
+    extentTree: {
+      header: {
+        magic: "0xF30A",
+        entries: 2,
+        maxEntries: 4,
+        depth: 0,
+        generation: 0
+      },
+      extents: [
+        {
+          index: 0,
+          logicalStart: 0,
+          logicalEnd: 63,
+          physicalStart: 0,
+          physicalEnd: 0,
+          lengthBlocks: 64,
+          lengthBytes: 262144,
+          flags: ["DELALLOC", "UNKNOWN_LOC"],
+          status: "DELALLOC",
+          isLast: false
+        },
+        {
+          index: 1,
+          logicalStart: 0,
+          logicalEnd: 63,
+          physicalStart: 1349440,
+          physicalEnd: 1349503,
+          lengthBlocks: 64,
+          lengthBytes: 262144,
+          flags: ["LAST", "AFTER_FSYNC"],
+          status: "WRITTEN",
+          isLast: true
+        }
+      ]
+    },
+    evaluation: {
+      totalBlocks: 64,
+      gaps: 0,
+      fragRate: "RAM (fe_physical=0) -> Disk (1349440)",
+      status: "ĐÃ BẮT SỐNG DELALLOC & XÁC NHẬN SAU FSYNC()"
+    },
+    ext3Comparison: {
+      mechanism: "Ext3 không có Delayed Allocation (Cấp phát block ngay lúc write)",
+      directBlocks: 12,
+      indirectBlocks1: 52,
+      indirectBlocks2: 0,
+      indirectBlocks3: 0,
+      metadataBlocksNeeded: 1,
+      metadataBytes: 4096,
+      ext4MetadataBytes: 12,
+      savedPercent: "99.7%",
+      explanation: "Ext3 phải cấp phát block vật lý ngay lập tức khi write() nên dễ gây phân mảnh khi nhiều file cùng ghi xen kẽ. Ext4 giữ tạm trên RAM Page Cache (DELALLOC) để gom cụm trước khi chọn bãi đất liền mạch trên đĩa!"
+    },
+    pipelineSteps: [
+      {
+        step: 1,
+        title: "1. Ghi 256 KiB Vào Page Cache (Chưa fsync)",
+        sub: "write(fd, buf, 262144) — Dữ liệu nằm trên RAM",
+        detail: "Chương trình tạo file mới và gọi write() ghi 64 blocks (256 KiB) nhưng cố tình KHÔNG gọi fsync(). Kernel chỉ chép dữ liệu vào vùng RAM Page Cache (Dirty Pages) chứ chưa chạm xuống ổ cứng.",
+        formula: {
+          label: "Công thức 1: Lượng Dirty Pages đang giữ trên RAM",
+          expr: "Dirty_Blocks = write_bytes / block_size",
+          substituted: "Dirty_Blocks = 262,144 / 4096",
+          result: "64 blocks đang nằm trên RAM (Volatile Page Cache)",
+          note: "Nếu rút phích cắm điện ngay lúc này, 256 KiB này sẽ mất sạch vì chưa ghi xuống ổ cứng!"
+        },
+        structCode: `int fd = open(path, O_CREAT | O_RDWR | O_TRUNC, 0664);
+write(fd, buf, 256 * 1024); // Ghi xong, CHƯA gọi fsync()!`
+      },
+      {
+        step: 2,
+        title: "2. Gọi FIEMAP Với --no-sync (fm_flags = 0)",
+        sub: "Tắt cờ FIEMAP_FLAG_SYNC để không ép Kernel xả RAM",
+        detail: "Khác với chế độ mặc định (có FIEMAP_FLAG_SYNC ép flush trước khi đọc), ta truyền fm_flags = 0 ngay sau write() để quan sát trạng thái thực sự trước khi Kernel writeback.",
+        formula: {
+          label: "Công thức 2: So sánh Cờ điều khiển IOCTL",
+          expr: "Default: fm_flags = FIEMAP_FLAG_SYNC (0x01)  vs  --no-sync: fm_flags = 0x00",
+          substituted: "ioctl(fd, FS_IOC_FIEMAP, &fm) với fm.fm_flags = 0",
+          result: "Kernel KHÔNG flush RAM -> Trả nguyên trạng thái Page Cache",
+          note: "Bẫy dễ gặp: Nếu để chậm vài giây, tiến trình nền kworker của Linux sẽ tự xả cache xuống đĩa!"
+        },
+        structCode: `struct fiemap fm = {
+    .fm_start = 0,
+    .fm_length = FIEMAP_MAX_OFFSET,
+    .fm_flags = 0 // <-- TẮT SYNC (--no-sync) để bắt DELALLOC!
+};`
+      },
+      {
+        step: 3,
+        title: "3. Bắt Sống Cờ DELALLOC & fe_physical = 0",
+        sub: "Bằng chứng dữ liệu chưa được cấp Physical Block",
+        detail: "Kernel trả về Ext#0 với fe_logical = 0..63, fe_physical = 0 và cờ FIEMAP_EXTENT_DELALLOC | UNKNOWN_LOC. Nghĩa là Ext4 đang trì hoãn cấp phát đất trên đĩa.",
+        formula: {
+          label: "Công thức 3: Nhận diện trạng thái DELALLOC trong Kernel",
+          expr: "(fe_flags & FIEMAP_EXTENT_DELALLOC) != 0  &&  fe_physical == 0",
+          substituted: "Ext#0: Logical=0..63 | Physical=0 | Flags=LAST UNKNOWN_LOC DELALLOC",
+          result: "[✓] ĐÃ BẮT SỐNG DELALLOC! Dữ liệu vẫn ở RAM Page Cache",
+          note: "Nhờ trì hoãn cấp phát này mà Ext4 biết tổng dung lượng file trước khi chọn vị trí ghi -> giảm mạnh phân mảnh!"
+        },
+        structCode: `// Output thực tế trên Ubuntu trước khi fsync():
+// -> Ext#0: Logical=0..63 | Physical=0 | Length=262144 B
+//    Flags=LAST UNKNOWN_LOC DELALLOC`
+      },
+      {
+        step: 4,
+        title: "4. Gọi fsync(fd) Ép Xả Từ RAM Xuống Đĩa",
+        sub: "Kích hoạt mballoc (Multiblock Allocator) cấp phát thực tế",
+        detail: "Gọi fsync(fd) buộc Kernel phải xả toàn bộ Dirty Pages xuống đĩa cứng. Lúc này bộ cấp phát khối mballoc của Ext4 mới thực sự tìm 64 blocks liên tục trên đĩa và ghi dữ liệu xuống.",
+        formula: {
+          label: "Công thức 4: Chuyển giao RAM Page Cache -> Block Layer",
+          expr: "fsync(fd)  =>  mballoc(64 blocks)  +  Flush Dirty Pages -> Disk",
+          substituted: "fsync(fd) -> Ext4 tìm vùng trống liền mạch cho 64 blocks",
+          result: "Cấp phát xong 64 blocks liên tục trên /dev/sda2",
+          note: "Đây là bước đồng bộ dữ liệu tương đương thao tác 'Safely Remove' trước khi rút USB."
+        },
+        structCode: `fsync(fd); // Ép Kernel cấp phát block vật lý và ghi thật xuống đĩa!`
+      },
+      {
+        step: 5,
+        title: "5. Quét Lại Với FIEMAP_FLAG_SYNC -> Có Physical Block",
+        sub: "Cờ DELALLOC biến mất, hiện Physical 1349440..1349503",
+        detail: "Gọi lại ioctl(FS_IOC_FIEMAP) có cờ SYNC: cờ DELALLOC biến mất hoàn toàn, thay bằng cờ LAST và dải Physical Block thật 1349440..1349503 (64 blocks = 256 KiB liên tục).",
+        formula: {
+          label: "Công thức 5: Đối chiếu trước & sau fsync()",
+          expr: "Before: PBN = 0 (DELALLOC)  --->  After fsync(): PBN = 1349440..1349503 (LAST)",
+          substituted: "Ext#0: Logical=0..63 | Physical=1349440..1349503 | Length=262144 B",
+          result: "[✓] Cờ DELALLOC biến mất — Physical Block thật đã xuất hiện!",
+          note: "Bấm nút '⚡ Chạy C Thật (Ubuntu)' dưới Terminal để chạy lại --delalloc-demo trực tiếp trên máy!"
+        },
+        structCode: `// Output thực tế trên Ubuntu sau khi fsync():
+// -> Ext#0: Logical=0..63 | Physical=1349440..1349503 | Flags=LAST`
+      }
+    ]
+  },
+
+  case7: {
+    id: "case7",
+    isRawParser: true,
+    name: "Case 7: Raw Disk Parser — ext4.img (Extent 48-bit + Cross-Check)",
+    path: "/home/thanh/ext4_test_suite/images/ext4.img :: test_5mb.dat",
+    command: "./raw_ext_parser ~/ext4_test_suite/images/ext4.img --file test_5mb.dat --cross-check /mnt/btl_ext4_demo/test_5mb.dat",
+    badge: "Raw Ext4 • 48-bit",
+    badgeColor: "success",
+    description: "Hướng 2 (Không ăn sẵn): Tự đọc byte thô trên ext4.img, xử lý GDT 64-bit, Inode 256B, giải mã ext4_extent_header (0xF30A), tự dịch bit ghép 48-bit Physical Block và đối chứng 100% với Kernel.",
+    layerLabels: [
+      "1. Superblock (1024)",
+      "2. GDT 64-bit",
+      "3. Inode 256B",
+      "4. Extent 48-bit",
+      "5. Cross-Check"
+    ],
+    filesystem: {
+      magic: "0xEF53",
+      type: "EXT4 Raw Image (EXTENTS + 64BIT Enabled)",
+      blockSize: 4096,
+      totalBlocks: 8192,
+      freeBlocks: 6012,
+      totalInodes: 8192,
+      freeInodes: 8179
+    },
+    metadata: {
+      inode: 13,
+      mode: "-rw-r--r--",
+      modeOctal: "0644",
+      owner: "root (0) / root (0)",
+      links: 1,
+      sizeBytes: 5242880,
+      sizeHuman: "5.00 MiB",
+      sectors512: 10240,
+      diskSizeHuman: "5120 KiB",
+      optimalIoSize: 4096,
+      timestamps: {
+        btime: "2026-12-03 00:00:00.000000000",
+        atime: "2026-12-03 00:00:00.000000000",
+        mtime: "2026-12-03 00:00:00.000000000",
+        ctime: "2026-12-03 00:00:00.000000000"
+      }
+    },
+    extentTree: {
+      header: {
+        magic: "0xF30A",
+        entries: 2,
+        maxEntries: 4,
+        depth: 0,
+        generation: 0
+      },
+      extents: [
+        {
+          index: 0,
+          logicalStart: 0,
+          logicalEnd: 15,
+          physicalStart: 1581,
+          physicalEnd: 1596,
+          lengthBlocks: 16,
+          lengthBytes: 65536,
+          flags: ["RAW_48BIT_MATCH"],
+          status: "WRITTEN",
+          isLast: false
+        },
+        {
+          index: 1,
+          logicalStart: 16,
+          logicalEnd: 1279,
+          physicalStart: 2093,
+          physicalEnd: 3356,
+          lengthBlocks: 1264,
+          lengthBytes: 5177344,
+          flags: ["LAST", "RAW_48BIT_MATCH"],
+          status: "WRITTEN",
+          isLast: true
+        }
+      ]
+    },
+    evaluation: {
+      totalBlocks: 1280,
+      gaps: 1,
+      fragRate: "2 Extents (depth = 0)",
+      status: "EXT4 RAW PARSED — 2 EXTENTS (KHỚP 100%)"
+    },
+    ext3Comparison: {
+      mechanism: "Cây Extent 48-bit (2 Leaf Extents = 24 bytes nằm gọn trong Inode)",
+      directBlocks: 12,
+      indirectBlocks1: 1024,
+      indirectBlocks2: 244,
+      indirectBlocks3: 0,
+      metadataBlocksNeeded: 3,
+      metadataBytes: 12288,
+      ext4MetadataBytes: 24,
+      savedPercent: "99.8%",
+      explanation: "Cùng file 5MB (1.280 blocks): Ext3 tốn 3 block gián tiếp (12.288 bytes) và đứt thành 7 đoạn; Ext4 chỉ cần 2 Extents (24 bytes, depth = 0) gói gọn ngay trong Inode, tiết kiệm 99.8% metadata!"
+    },
+    pipelineSteps: [
+      {
+        step: 1,
+        title: "1. Đọc Superblock & Phát Hiện Feature 64-bit",
+        sub: "pread(fd, raw, 1024, 1024) — Nhận diện Ext4",
+        detail: "Đọc Superblock tại byte 1024: magic 0xEF53, s_feature_incompat = 0x000022C6 có cả cờ EXTENTS (0x40) và 64BIT (0x80) -> đọc động s_desc_size = 64 bytes (tránh bẫy hardcode 32B).",
+        formula: {
+          label: "Công thức 1: Block Size & Kiểm tra Feature Flags Ext4",
+          expr: "block_size = 1024 << s_log_block_size ;  is_64bit = (incompat & 0x80)",
+          substituted: "block_size = 1024 << 2 = 4096 ;  s_feature_incompat = 0x000022C6",
+          result: "EXT4 (64-bit) | s_inode_size = 256 B | s_desc_size = 64 B",
+          note: "Ext4 có s_inode_size = 256 bytes nên chứa thêm được Birth Time (btime) độ phân giải nanosecond."
+        },
+        structCode: `// Tránh bẫy kỹ thuật GDT 64-bit của Ext4:
+bool is_64bit = (s_feature_incompat & 0x0080) != 0; // true
+uint16_t desc_size = (is_64bit && raw_desc_sz >= 64) ? raw_desc_sz : 32; // 64B`
+      },
+      {
+        step: 2,
+        title: "2. Định vị Block Group & Đọc GDT 64 Bytes",
+        sub: "Ghép 64-bit bg_inode_table (lo + hi) cho Inode #13",
+        detail: "Tra thư mục gốc thấy test_5mb.dat -> Inode #13. Đọc Group Descriptor 64 bytes tại Block 1 (offset 0x1000), ghép phần thấp (+8) và cao (+40) ra bg_inode_table = Block #37.",
+        formula: {
+          label: "Công thức 2: Định vị GDT 64-bit cho Inode #13",
+          expr: "gdt_off = block_size + group × 64 ;  inode_tbl = (hi << 32) | lo",
+          substituted: "group = (13 - 1) / 8192 = 0 ;  local_idx = 12 ;  gdt_off = 4096 + 0 × 64",
+          result: "gdt_off = 4096 (0x1000) -> bg_inode_table = Block #37",
+          note: "Đọc đúng 64 bytes theo s_desc_size giúp parser chạy ổn định cả trên phân vùng Ext4 dung lượng hàng chục TB."
+        },
+        structCode: `uint64_t gdt_off = 4096 + group * 64; // 4096 (0x1000)
+uint64_t inode_table_blk = read_le32(gd + 8) | ((uint64_t)read_le32(gd + 40) << 32);
+// => bg_inode_table = 37`
+      },
+      {
+        step: 3,
+        title: "3. Tính Tọa Độ Byte Của Inode #13 (256B)",
+        sub: "Nhảy thẳng tới Inode Table & kiểm tra EXT4_EXTENTS_FL",
+        detail: "Nhân bg_inode_table = 37 với 4096 và cộng 12 × 256 (kích thước Inode Ext4) để đọc đúng 256 bytes của Inode #13 tại offset 154624 (0x25C00), thấy cờ EXT4_EXTENTS_FL (0x80000) = 1.",
+        formula: {
+          label: "Công thức 3: Tọa độ Byte của Inode #13 trên ext4.img",
+          expr: "inode_offset = (bg_inode_table × block_size) + (local_idx × 256)",
+          substituted: "inode_offset = (37 × 4096) + (12 × 256) = 151552 + 3072",
+          result: "inode_offset = 154624 (0x25C00) | i_flags = 0x00080000 (EXTENTS = 1)",
+          note: "Cờ EXT4_EXTENTS_FL bật -> 60 bytes i_block[15] tại offset +40 chính là Extent Tree Root."
+        },
+        structCode: `uint64_t inode_offset = 37ULL * 4096 + 12ULL * 256; // 154624 (0x25C00)
+pread(fd, inode_raw, 256, inode_offset);
+bool uses_extents = (i_flags & 0x00080000U) != 0; // true!`
+      },
+      {
+        step: 4,
+        title: "4. Giải Mã Extent 0xF30A & Ghép Địa Chỉ 48-bit",
+        sub: "Dịch bit (ee_start_hi << 32) | ee_start_lo & tách cờ UNWRITTEN",
+        detail: "Đọc 12B ext4_extent_header (eh_magic = 0xF30A, eh_entries = 2, eh_depth = 0). Giải mã 2 ext4_extent lá: Leaf[0] tại PBN 1581 (16 blks) và Leaf[1] tại PBN 2093 (1264 blks).",
+        formula: {
+          label: "Công thức 4: Ghép Physical Block 48-bit & Tách cờ UNWRITTEN",
+          expr: "phys = (ee_start_hi << 32) | ee_start_lo ;  len = (ee_len > 32768) ? ee_len - 32768 : ee_len",
+          substituted: "Leaf[0]: (0<<32)|1581 (len=16) ;  Leaf[1]: (0<<32)|2093 (len=1264)",
+          result: "0..15 -> PBN 1581..1596 | 16..1279 -> PBN 2093..3356 (WRITTEN)",
+          note: "Với file test_prealloc.dat (Inode #14), ee_len = 33280 > 32768 -> tách ngay UNWRITTEN, len thật = 512 blks (2 MiB)!"
+        },
+        structCode: `// 2 Extents (24 bytes) quản lý trọn 5MB (1280 blocks):
+// Leaf[0]: phys = (0 << 32) | 1581 = 1581 | ee_len = 16   (WRITTEN)
+// Leaf[1]: phys = (0 << 32) | 2093 = 2093 | ee_len = 1264 (WRITTEN)`
+      },
+      {
+        step: 5,
+        title: "5. Đối Chứng Chéo Với Kernel (FS_IOC_FIEMAP)",
+        sub: "So sánh Raw Parser vs Linux Kernel từng con số",
+        detail: "Mount ext4.img vào /mnt/btl_ext4_demo, gọi FS_IOC_FIEMAP lên test_5mb.dat và đối chiếu 1-1 với kết quả Raw Parser tự tính từ đĩa thô.",
+        formula: {
+          label: "Công thức 5: Đối chứng chéo Raw Parser vs Kernel FIEMAP",
+          expr: "Raw_Parser(ext4.img)  ===  Kernel_FS_IOC_FIEMAP(/mnt/btl_ext4_demo)",
+          substituted: "Ext[0]: P[1581..1596] & Ext[1]: P[2093..3356] (1280 blks)  ===  MATCH",
+          result: "[✓] MATCH 100% — TIẾT KIỆM 99.8% METADATA SO VỚI EXT3",
+          note: "Cùng file 5MB trên 2 ảnh đĩa: Ext3 cần 12.288 bytes metadata (7 đoạn), Ext4 chỉ cần 24 bytes (2 extents)!"
+        },
+        structCode: `// Tổng kết đối chứng:
+// • Raw Parser (pread byte thô) : 2 Extents (1280 blks)
+// • Kernel FS_IOC_FIEMAP        : 2 Extents (1280 blks)
+// => KHỚP 100% TỪNG BLOCK VẬT LÝ & CỜ UNWRITTEN!`
+      }
+    ]
   }
 };

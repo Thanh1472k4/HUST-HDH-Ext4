@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Script tự động tạo 4 kịch bản kiểm thử (Test Cases) trên phân vùng ext4
-# Thư mục kiểm thử: /home/thanh/ext4_test_suite
+# Thư mục kiểm thử: ~/ext4_test_suite
 # ==============================================================================
 
-TEST_DIR="/home/thanh/ext4_test_suite"
+TEST_DIR="${HOME}/ext4_test_suite"
 mkdir -p "$TEST_DIR"
 cd "$TEST_DIR" || exit 1
 

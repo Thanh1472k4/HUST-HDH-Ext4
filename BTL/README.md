@@ -42,12 +42,18 @@ Trong ext4, mảng 60-byte (`i_data` hay `i_block[15]` của inode cũ) được
 3. **`ext4_extent_idx` (Node chỉ mục - Index)** (12 bytes):
    - Dùng khi file lớn vượt quá 4 extents ở Root, trỏ tới block khác chứa các nhánh lá tiếp theo.
 
-### 1.4. Cơ chế hoạt động của System API: `statx()` & `FS_IOC_FIEMAP`
+### 1.4. Cơ chế hoạt động của System API: `statx()`, `FS_IOC_FIEMAP` & `FIBMAP`
 - **`statx()`**: Được Linux Kernel bổ sung từ phiên bản 4.11 (`<sys/stat.h>`), thay thế `stat()` truyền thống. Hỗ trợ trường `stx_btime` (Birth time), `stx_attributes` và cho phép chọn mặt nạ truy vấn `STATX_ALL` với độ trễ tối ưu.
-- **`FS_IOC_FIEMAP`**: Là ioctl chuẩn của Linux VFS (Virtual Filesystem) định nghĩa trong `<linux/fiemap.h>`.
-  - Kernel gọi hàm callback `fiemap` của ext4 driver (`ext4_fiemap`).
-  - Ext4 duyệt cây Extent tương ứng của Inode và copy cấu trúc `struct fiemap_extent` ra user-space buffer.
-  - Cờ `FIEMAP_FLAG_SYNC` ép hệ thống xả cache (flush dirty pages) xuống đĩa trước khi trích xuất, đảm bảo ánh xạ là khối vật lý thực sự.
+- **`FS_IOC_FIEMAP`**: Là ioctl chuẩn của Linux VFS định nghĩa trong `<linux/fiemap.h>`.
+  - Trên **Ext4**, kernel gọi `ext4_fiemap()` duyệt cây Extent; trên **Ext3**, Linux hiện đại **vẫn chạy được `FS_IOC_FIEMAP`** (kernel dùng `generic_block_fiemap()` duyệt `i_block[15]` rồi gom tạm thành extent).
+  - So với **`FIBMAP`** cũ (phải lặp $O(N)$ từng block, địa chỉ 32-bit, cần quyền `CAP_SYS_RAWIO`), `FS_IOC_FIEMAP` chỉ tốn **2 syscalls** cho mọi kích thước extent và chạy với quyền user thường.
+  - Cờ `FIEMAP_FLAG_SYNC` ép kernel flush dirty pages từ RAM Page Cache xuống đĩa trước khi đọc; bỏ cờ này (`--no-sync`, `fm_flags = 0`) cho phép bắt sống **`DELALLOC`** (`fe_physical = 0`) trên Ext4. (Lưu ý: cả Ext3 và Ext4 đều dùng RAM Page Cache khi `write()`, nhưng Ext3 chốt sẵn `PBN != 0` ngay lúc `write()`, không có `DELALLOC`.)
+
+### 1.5. Hướng 2: Raw On-Disk Parser (`raw_ext_parser.c`)
+- Tự đọc byte thô trực tiếp từ file ảnh đĩa `.img` bằng `pread()` (**không dùng `ioctl`**):
+  - **Superblock** tại offset `1024` → tính `block_size = 1024 << s_log_block_size`, kiểm tra `0xEF53` và feature flags (`EXTENTS`, `64BIT`).
+  - **GDT**: đọc động `s_desc_size` (`32B` trên Ext3, `64B` trên Ext4 64-bit).
+  - **Inode & Block Mapping**: tự giải mã `i_block[15]` (Direct + Single + Double Indirect trên Ext3) và `ext4_extent_header` `0xF30A` + ghép Physical Block **48-bit** + tách bit **`UNWRITTEN`** (`ee_len > 32768`) trên Ext4, sau đó đối chứng 1-1 (`--cross-check`) với `FS_IOC_FIEMAP` của Kernel.
 
 ---
 
@@ -57,26 +63,43 @@ Trong ext4, mảng 60-byte (`i_data` hay `i_block[15]` của inode cũ) được
 | :--- | :--- | :--- |
 | **Case 1: Contiguous** | Ghi file 1MB tuần tự | **1 Extent duy nhất** dài 256 blocks, 0% phân mảnh. |
 | **Case 2: Sparse File** | Nhảy cách quãng (seek) ghi vài KB ở các offset xa | Dung lượng logic ~10MB nhưng dung lượng đĩa thực tế chỉ 12KB (3 blocks). Các khoảng trống giữa các extent là **Lỗ hổng (Hole)**. |
-| **Case 3: Preallocation** | Dùng `fallocate` cấp trước 2MB | Cờ **`UNWRITTEN`** xuất hiện. Khối đã được đặt chỗ trước nhưng chưa ghi dữ liệu. |
+| **Case 3: Preallocation** | Dùng `fallocate` cấp trước 2MB | Cờ **`UNWRITTEN`** xuất hiện (Ext4); còn Ext3 báo `EOPNOTSUPP`. |
 | **Case 4: Fragmented** | Ghi xen kẽ ngắt quãng giữa 2 file | Bị đứt gãy thành **12 Extents**, tỷ lệ đứt gãy đĩa > 90%. |
+| **Case 5: Benchmark API** | So sánh `FIBMAP` vs `FS_IOC_FIEMAP` | Đối chứng $O(N)$ (256 syscalls) vs $O(1)$ (2 syscalls) & metadata Ext3 vs Ext4. |
+| **Case 6: Live DELALLOC** | `write()` với `--no-sync` vs `fsync()` | Bắt sống `DELALLOC` (`fe_physical = 0`) trên RAM Page Cache trước khi flush xuống đĩa. |
+| **Case 7: Raw Disk Parser** | Tự giải mã `.img` (`ext4.img` / `ext3.img`) | Đọc byte thô Superblock → GDT → Inode → Extent / Indirect, đối chứng 1-1 với Kernel. |
 
 ---
 
-## 3. Cách Biên Dịch & Chạy Thử Nghiệm
+## 3. Cách Biên Dịch & Tạo File Ảo Kiểm Thử (Sau khi `git clone` trên Ubuntu)
+
+> **Lưu ý quan trọng:** Toàn bộ file kiểm thử và ảnh đĩa `.img` được script tạo tại `~/ext4_test_suite` (nằm trên phân vùng ext4 gốc của Ubuntu), nên vẫn chạy chuẩn kể cả khi bạn clone repo trong thư mục share với Windows (`vmhgfs-fuse`).
 
 ```bash
-# 1. Biên dịch
-make clean && make
+# 1. Cài các gói cần thiết (nếu máy Ubuntu mới chưa có)
+sudo apt update && sudo apt install -y gcc make e2fsprogs util-linux libcap2-bin python3
 
-# 2. Khởi tạo 4 test cases mẫu trên phân vùng ext4
-./create_test_cases.sh
+# 2. Vào thư mục BTL
+cd BTL
 
-# 3. Chạy phân tích từng trường hợp
-./ext4_inspect /home/thanh/ext4_test_suite/case1_contiguous.dat
-./ext4_inspect /home/thanh/ext4_test_suite/case2_sparse.dat
-./ext4_inspect /home/thanh/ext4_test_suite/case3_preallocated.dat
-./ext4_inspect /home/thanh/ext4_test_suite/case4_fragmented.dat
+# 3. Một lệnh cài đặt tất cả: biên dịch C + tạo Case 1-4 + tạo ảnh đĩa ext3.img/ext4.img (48 MiB) + cấp setcap cho FIBMAP
+make setup
 
-# 4. Đối chứng trực tiếp với công cụ của hệ thống Linux
-filefrag -v -b4096 /home/thanh/ext4_test_suite/case1_contiguous.dat
+# (Hoặc chạy lẻ từng bước nếu cần:)
+# make clean && make       # Biên dịch ext4_inspect và raw_ext_parser
+# make test-all            # Tạo case1..4 trong ~/ext4_test_suite và chạy ext4_inspect
+# make test-raw            # Tạo ext3.img & ext4.img (48 MiB) và đối chứng chéo
+# make setup-caps          # Gán cap_sys_rawio+ep cho ~/ext4_test_suite/ext4_inspect (FIBMAP không cần sudo)
+# make test-delalloc       # Chạy demo bắt sống DELALLOC (--no-sync)
+
+# 4. Khởi chạy Web Visualizer (tự mở trình duyệt + bật công tắc Ext4 ⇄ Ext3 + nút "⚡ Chạy C Thật")
+python3 web/run.py
+# Hoặc đứng ở thư mục gốc repo: python3 run.py
+```
+
+> Trong lần chạy `make setup`, terminal sẽ hỏi mật khẩu `sudo` **1 lần** để mount loop `ext3.img`/`ext4.img` lúc tạo dữ liệu bên trong và gán `cap_sys_rawio+ep` cho `~/ext4_test_suite/ext4_inspect`.
+
+Đối chứng thêm bằng công cụ Linux chuẩn:
+```bash
+filefrag -v -b4096 ~/ext4_test_suite/case1_contiguous.dat
 ```

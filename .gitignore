@@ -5,6 +5,7 @@ __pycache__/
 
 # Linux compiled binaries
 BTL/ext4_inspect
+BTL/raw_ext_parser
 *.o
 
 # OS generated & large external files

@@ -11,6 +11,13 @@ class DataPipeline {
     this.inspectorCode = document.getElementById(options.inspectorCodeId);
     this.stepBadge = document.getElementById(options.stepBadgeId || 'pipelineStepBadge');
     this.playBtn = document.getElementById('btnPlay');
+    this.formulaBox = document.getElementById('pipelineFormulaBox');
+    this.formulaLabel = document.getElementById('formulaLabel');
+    this.formulaExpr = document.getElementById('formulaExpr');
+    this.formulaSub = document.getElementById('formulaSub');
+    this.formulaRes = document.getElementById('formulaRes');
+    this.formulaNote = document.getElementById('formulaNote');
+    this.formulaPauseBtn = document.getElementById('btnFormulaPause');
     this.onStepChange = options.onStepChange || null;
 
     this.currentCase = null;
@@ -40,7 +47,7 @@ class DataPipeline {
     if (!this.currentCase || !this.currentCase.pipelineSteps) return;
     this.nodesContainer.innerHTML = '';
 
-    const layerLabels = [
+    const layerLabels = this.currentCase.layerLabels || [
       "User Space (Ring 3)",
       "Syscall Boundary",
       "VFS & Ext4 Driver",
@@ -89,6 +96,23 @@ class DataPipeline {
     this.inspectorTitle.textContent = `${stepData.title} [${stepData.sub}]`;
     this.inspectorDesc.textContent = stepData.detail;
     this.inspectorCode.textContent = stepData.structCode;
+
+    // Cập nhật đè Ô Công Thức Trực Tiếp (Live Formula Box) nếu bước hiện tại có công thức
+    if (this.formulaBox) {
+      if (stepData.formula) {
+        this.formulaBox.style.display = 'block';
+        if (this.formulaLabel) this.formulaLabel.textContent = stepData.formula.label || 'Công thức bước hiện tại';
+        if (this.formulaExpr)  this.formulaExpr.textContent  = stepData.formula.expr || '';
+        if (this.formulaSub)   this.formulaSub.textContent   = stepData.formula.substituted || '';
+        if (this.formulaRes)   this.formulaRes.textContent   = stepData.formula.result || '';
+        if (this.formulaNote)  this.formulaNote.textContent  = stepData.formula.note || '';
+        this.formulaBox.classList.remove('formula-flash');
+        void this.formulaBox.offsetWidth;
+        this.formulaBox.classList.add('formula-flash');
+      } else {
+        this.formulaBox.style.display = 'none';
+      }
+    }
 
     // Cập nhật badge hiển thị số bước
     if (this.stepBadge) {
@@ -161,13 +185,17 @@ class DataPipeline {
   }
 
   updatePlayBtnUI() {
-    if (!this.playBtn) return;
-    if (this.isPlaying) {
-      this.playBtn.innerHTML = '▶ Đang chạy...';
-      this.playBtn.classList.add('playing');
-    } else {
-      this.playBtn.innerHTML = '▶ Play';
-      this.playBtn.classList.remove('playing');
+    if (this.playBtn) {
+      if (this.isPlaying) {
+        this.playBtn.innerHTML = '▶ Đang chạy...';
+        this.playBtn.classList.add('playing');
+      } else {
+        this.playBtn.innerHTML = '▶ Play';
+        this.playBtn.classList.remove('playing');
+      }
+    }
+    if (this.formulaPauseBtn) {
+      this.formulaPauseBtn.textContent = this.isPlaying ? '⏸ Dừng xem' : '▶ Chạy tiếp';
     }
   }
 }

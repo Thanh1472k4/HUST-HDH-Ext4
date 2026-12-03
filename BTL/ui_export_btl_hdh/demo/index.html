@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+    (function () {
+        try {
+            var th = localStorage.getItem('ui_kit_theme');
+            var active = (th === 'light' || th === 'dark' || th === 'neon') ? th : 'light';
+            document.documentElement.setAttribute('data-theme', active);
+            var mc = document.querySelector('meta[name="color-scheme"]');
+            if (mc) mc.content = (active === 'light') ? 'light' : 'dark';
+        } catch (e) {}
+    })();
+    </script>
+    <title>UI Kit Demo — Standby 4 + Setup 2 (Light / Dark / Neon)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ======================================================================
+         STANDBY LAYOUT 4 (HERO TỐI GIẢN + CANVAS HẠT TỎA TRÒN)
+         ====================================================================== -->
+    <main id="standby-screen" class="standby-screen">
+        <canvas id="standby-layout4-particles" class="standby-particles" aria-hidden="true"></canvas>
+
+        <!-- Thanh nổi góc trên-trái -->
+        <div class="floating-dock dock-left">
+            <button type="button" id="btn-cycle-theme" class="dock-pill-btn" title="Chuyển chế độ màu: Sáng / Tối / Neon">
+                <span id="theme-dot" class="theme-dot"></span>
+                <span id="theme-label">SÁNG</span>
+            </button>
+            <button type="button" id="btn-replay-morph" class="dock-pill-btn" title="Phát lại hiệu ứng Pill Morph">
+                <span>REPLAY MORPH</span>
+            </button>
+        </div>
+
+        <!-- Thanh nổi góc trên-phải -->
+        <div class="floating-dock dock-right">
+            <button type="button" id="btn-open-setup-top" class="dock-pill-btn" title="Mở cửa sổ Cài đặt (Phím 2)">
+                <span>CÀI ĐẶT [2]</span>
+            </button>
+        </div>
+
+        <!-- Khối trung tâm Hero -->
+        <section class="hero-container">
+            <!-- 1. Thanh Pill Trạng Thái (Morph từ tiến trình -> trạng thái sẵn sàng) -->
+            <div id="morph-box" class="morph-pill-box">
+                <div id="morph-pill" class="l4-morph-pill" data-anim="slide">
+                    <div class="l4-track-card is-active" data-track="1">
+                        <div class="l4-track-row">
+                            <span class="l4-track-name" id="track-name-1">1 · Khởi tạo tiến trình hệ thống</span>
+                            <span class="l4-track-pct" id="track-pct-1">0%</span>
+                        </div>
+                        <div class="l4-track-bar"><div class="l4-track-fill" id="track-fill-1"></div></div>
+                    </div>
+                    <div class="l4-track-card" data-track="2">
+                        <div class="l4-track-row">
+                            <span class="l4-track-name" id="track-name-2">2 · Nạp bộ lập lịch & hàng đợi</span>
+                            <span class="l4-track-pct" id="track-pct-2">0%</span>
+                        </div>
+                        <div class="l4-track-bar"><div class="l4-track-fill" id="track-fill-2"></div></div>
+                    </div>
+                    <div class="l4-track-card" data-track="3">
+                        <div class="l4-track-row">
+                            <span class="l4-track-name" id="track-name-3">3 · Kết nối mô phỏng nhân Linux</span>
+                            <span class="l4-track-pct" id="track-pct-3">0%</span>
+                        </div>
+                        <div class="l4-track-bar"><div class="l4-track-fill" id="track-fill-3"></div></div>
+                    </div>
+                </div>
+                <div class="morph-ready-status">
+                    <span class="status-dot-online"></span>
+                    <span>Hệ thống đã sẵn sàng — Chọn chế độ làm việc</span>
+                </div>
+            </div>
+
+            <!-- 2. Tiêu đề Hero -->
+            <header class="hero-brand">
+                <span class="hero-badge">BTL HỆ ĐIỀU HÀNH · UBUNTU WORKSPACE</span>
+                <h1 class="hero-title">Không gian mô phỏng &amp; điều khiển hệ thống</h1>
+            </header>
+
+            <!-- 3. Cặp nút hành động viên thuốc -->
+            <div class="hero-actions">
+                <button type="button" id="btn-primary-cta" class="pill-cta pill-cta-primary">
+                    Bắt đầu phiên làm việc [1]
+                </button>
+                <button type="button" id="btn-open-setup" class="pill-cta pill-cta-secondary">
+                    Mở bảng cấu hình [2]
+                </button>
+            </div>
+
+            <!-- 4. Dòng trạng thái nhanh -->
+            <div class="hero-snapshot">
+                <span class="snapshot-item"><i class="snap-dot ok"></i>Kernel: Ubuntu Linux</span>
+                <span class="snapshot-item"><i class="snap-dot ok"></i>Theme: <b id="snapshot-theme-name">Light</b></span>
+                <span class="snapshot-item"><i class="snap-dot info"></i>Layout: Standby 4 + Setup 2</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- ======================================================================
+         SETUP LAYOUT 2 (CỬA SỔ NỔI 2:8 — SIDEBAR TRÁI + CONTENT PHẢI)
+         ====================================================================== -->
+    <div id="setup-backdrop" class="setup-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+        <div class="setup-window">
+            <!-- Header -->
+            <header class="setup-header">
+                <div class="setup-header-left">
+                    <h2 id="setup-modal-title" class="setup-heading">Cài đặt hệ thống</h2>
+                    <span class="setup-sub">Quản lý tham số mô phỏng, hiển thị giao diện và tùy chọn nâng cao</span>
+                </div>
+                <div class="setup-header-right">
+                    <button type="button" id="btn-setup-launch" class="btn-setup-primary">Chạy mô phỏng [1]</button>
+                    <button type="button" id="btn-close-setup-x" class="btn-setup-close" aria-label="Đóng">×</button>
+                </div>
+            </header>
+
+            <!-- Body 2:8 -->
+            <div class="setup-body">
+                <!-- Sidebar 22% -->
+                <aside class="setup-sidebar">
+                    <div class="setup-nav-group">
+                        <div class="setup-nav-group-title">CHUNG</div>
+                        <button type="button" class="setup-nav-item active" data-pane="pane-overview">
+                            <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                            <span>Tổng quan &amp; Trạng thái</span>
+                        </button>
+                        <button type="button" class="setup-nav-item" data-pane="pane-display">
+                            <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                            <span>Hiển thị &amp; Giao diện</span>
+                        </button>
+                    </div>
+
+                    <div class="setup-nav-group">
+                        <div class="setup-nav-group-title">THAM SỐ KỸ THUẬT</div>
+                        <button type="button" class="setup-nav-item" data-pane="pane-params">
+                            <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                            <span>Thuật toán &amp; Bộ nhớ</span>
+                        </button>
+                        <button type="button" class="setup-nav-item" data-pane="pane-about">
+                            <svg class="setup-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            <span>Hướng dẫn nhanh</span>
+                        </button>
+                    </div>
+                </aside>
+
+                <!-- Content 78% -->
+                <div class="setup-content">
+                    <!-- PANE 1: Tổng quan -->
+                    <section id="pane-overview" class="setup-pane active">
+                        <div class="pane-header">
+                            <h3 class="pane-title">Tổng quan &amp; Trạng thái</h3>
+                            <p class="pane-subtitle">Theo dõi thông số vận hành theo thời gian thực và bật/tắt module.</p>
+                        </div>
+
+                        <div class="companion-box">
+                            <div class="companion-header">
+                                <span class="companion-tag">TELEMETRY // THÔNG SỐ HỆ THỐNG</span>
+                                <span class="companion-title">Trạng thái hiện tại</span>
+                            </div>
+                            <div class="info-grid-3col">
+                                <div class="info-cell">
+                                    <span class="info-lbl">MÔI TRƯỜNG</span>
+                                    <span class="info-val">Ubuntu Linux</span>
+                                </div>
+                                <div class="info-cell">
+                                    <span class="info-lbl">TIẾN TRÌNH HOẠT ĐỘNG</span>
+                                    <span class="info-val val-ok">12 Running</span>
+                                </div>
+                                <div class="info-cell">
+                                    <span class="info-lbl">ĐỘ TRỄ KHUNG HÌNH</span>
+                                    <span class="info-val">16.6 ms (60 FPS)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dialog-card">
+                            <div class="card-switch-row">
+                                <div>
+                                    <div class="dialog-card-title">Bật chế độ tự động ghi nhật ký (Auto Logging)</div>
+                                    <div class="dialog-card-desc">Tự động lưu lịch sử sự kiện và xuất file JSON sau mỗi phiên chạy.</div>
+                                </div>
+                                <label class="ios-switch">
+                                    <input type="checkbox" checked>
+                                    <span class="ios-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="dialog-card">
+                            <div class="card-switch-row">
+                                <div>
+                                    <div class="dialog-card-title">Cảnh báo quá tải bộ nhớ (OOM Guard)</div>
+                                    <div class="dialog-card-desc">Tự động giảm tốc độ lấy mẫu khi RAM vượt ngưỡng cấu hình.</div>
+                                </div>
+                                <label class="ios-switch">
+                                    <input type="checkbox">
+                                    <span class="ios-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- PANE 2: Hiển thị & Giao diện -->
+                    <section id="pane-display" class="setup-pane">
+                        <div class="pane-header">
+                            <h3 class="pane-title">Hiển thị &amp; Giao diện</h3>
+                            <p class="pane-subtitle">Chuyển đổi nhanh giữa 3 chế độ màu: Sáng, Tối và Cyberpunk Neon.</p>
+                        </div>
+
+                        <div class="setup-list">
+                            <div class="setup-row">
+                                <div>
+                                    <div class="setup-row-title">Chủ đề màu sắc (Theme)</div>
+                                    <div class="setup-row-desc">Áp dụng tức thì cho cả màn hình Standby 4 và cửa sổ Setup 2.</div>
+                                </div>
+                                <div class="segmented" id="seg-theme-group">
+                                    <button type="button" class="seg-btn" data-set-theme="light">Sáng</button>
+                                    <button type="button" class="seg-btn" data-set-theme="dark">Tối</button>
+                                    <button type="button" class="seg-btn" data-set-theme="neon">Neon</button>
+                                </div>
+                            </div>
+
+                            <div class="setup-row">
+                                <div>
+                                    <div class="setup-row-title">Hiệu ứng chuyển thẻ Pill Morph</div>
+                                    <div class="setup-row-desc">Chọn kiểu trượt dọc (Slide) hoặc lật 3D (Flip) cho thanh nạp Standby 4.</div>
+                                </div>
+                                <div class="segmented" id="seg-anim-group">
+                                    <button type="button" class="seg-btn active" data-set-anim="slide">Slide</button>
+                                    <button type="button" class="seg-btn" data-set-anim="flip">Flip 3D</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- PANE 3: Tham số kỹ thuật -->
+                    <section id="pane-params" class="setup-pane">
+                        <div class="pane-header">
+                            <h3 class="pane-title">Thuật toán &amp; Bộ nhớ</h3>
+                            <p class="pane-subtitle">Mẫu slider và thẻ cấu hình cho các bài toán lập lịch CPU / cấp phát bộ nhớ.</p>
+                        </div>
+
+                        <div class="dialog-card">
+                            <div class="slider-row">
+                                <div class="slider-head">
+                                    <span class="slider-label">Time Quantum (Round Robin)</span>
+                                    <span class="val-pill" id="val-quantum">4 ms</span>
+                                </div>
+                                <input type="range" id="range-quantum" class="setup-range" min="1" max="16" value="4">
+                                <div class="slider-ticks"><span>1 ms</span><span>4 ms</span><span>8 ms</span><span>16 ms</span></div>
+                            </div>
+
+                            <div class="slider-row">
+                                <div class="slider-head">
+                                    <span class="slider-label">Số khung trang (Page Frames)</span>
+                                    <span class="val-pill" id="val-frames">8 frames</span>
+                                </div>
+                                <input type="range" id="range-frames" class="setup-range" min="2" max="16" value="8">
+                                <div class="slider-ticks"><span>2</span><span>6</span><span>10</span><span>16</span></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- PANE 4: Hướng dẫn nhanh -->
+                    <section id="pane-about" class="setup-pane">
+                        <div class="pane-header">
+                            <h3 class="pane-title">Hướng dẫn nhanh</h3>
+                            <p class="pane-subtitle">Phím tắt và ghi chú tích hợp cho workspace Ubuntu.</p>
+                        </div>
+
+                        <div class="setup-list">
+                            <div class="setup-row">
+                                <div>
+                                    <div class="setup-row-title">Phím tắt điều hướng</div>
+                                    <div class="setup-row-desc">Hỗ trợ thao tác nhanh bằng bàn phím không cần dùng chuột.</div>
+                                </div>
+                                <span class="key-badge">1 · 2 · ESC</span>
+                            </div>
+                            <div class="setup-row">
+                                <div>
+                                    <div class="setup-row-title">Lưu trạng thái Theme</div>
+                                    <div class="setup-row-desc">Tự động ghi nhớ vào <code>localStorage['ui_kit_theme']</code>.</div>
+                                </div>
+                                <span class="key-badge">Zero Flash</span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="setup-footer">
+                <button type="button" id="btn-close-setup" class="btn-setup-secondary">Đóng cửa sổ [ESC]</button>
+                <button type="button" id="btn-footer-launch" class="btn-setup-primary">Bắt đầu phiên làm việc [1]</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Toast thông báo nhỏ -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
