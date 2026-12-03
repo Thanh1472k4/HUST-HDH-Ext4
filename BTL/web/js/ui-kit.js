@@ -129,17 +129,19 @@ class UiKitController {
 
     // Xử lý hiển thị thẻ bên phải theo UI
     if (uiCfg.isClassic) {
-      // UI 5: Giữ nguyên bản cũ (Card 2 và Card 4 thu gọn mặc định)
+      // UI 5: Giữ nguyên bản cũ (Card 2, Card 4 và Sổ tay thu gọn mặc định)
       document.querySelectorAll('.vis-card').forEach((c) => c.classList.remove('tab-hidden'));
       document.getElementById('cardPipeline')?.classList.remove('collapsed');
       document.getElementById('cardBlocks')?.classList.remove('collapsed');
       document.getElementById('cardInode')?.classList.add('collapsed');
       document.getElementById('cardCompare')?.classList.add('collapsed');
+      document.getElementById('cardTheory')?.classList.add('collapsed');
     } else if (!uiCfg.tabbed) {
-      // UI 4 (Lưới 2x2): Luôn bung tất cả 4 bảng cùng lúc
+      // UI 4 (Lưới 2x2): Bung 4 thẻ thực nghiệm; thu gọn thẻ 5 ở dưới cùng để giữ nguyên lưới 2x2
       document.querySelectorAll('.vis-card').forEach((c) => {
         c.classList.remove('collapsed', 'tab-hidden');
       });
+      document.getElementById('cardTheory')?.classList.add('collapsed');
     } else {
       // UI 1, 2, 3: Hiển thị theo Tab gọn
       document.querySelectorAll('.vis-card').forEach((c) => c.classList.remove('collapsed'));
@@ -211,7 +213,8 @@ class UiKitController {
     document.querySelectorAll('.vis-card').forEach((card) => {
       card.classList.remove('collapsed');
       if (tabKey === 'all') {
-        card.classList.remove('tab-hidden');
+        // Khi bấm "Xem tất cả": hiện trọn 4 thẻ thực nghiệm, ẩn Tab 5 để không rối màn hình
+        card.classList.toggle('tab-hidden', card.id === 'cardTheory');
       } else {
         card.classList.toggle('tab-hidden', card.id !== tabKey);
       }

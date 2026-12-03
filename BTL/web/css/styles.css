@@ -1354,3 +1354,332 @@ body {
     display: none;
   }
 }
+
+/* ============================================================================
+   TAB 5: SỔ TAY KIẾN TRÚC & LÝ THUYẾT (CHUẨN MÁY CHIẾU 1280x720)
+   ============================================================================ */
+.theory-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.theory-section {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.theory-section.is-context-active {
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2);
+}
+
+.theory-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.theory-sec-head h4 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.theory-context-badge,
+.topic-ctx-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #60a5fa;
+}
+
+/* Khối 1: Byte Offset Map */
+.byte-map-track {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.byte-block {
+  flex: 1 1 140px;
+  min-width: 132px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-card);
+}
+
+.byte-block.block-boot { border-left: 3px solid #64748b; }
+.byte-block.block-sb { border-left: 3px solid #3b82f6; }
+.byte-block.block-gdt { border-left: 3px solid #f59e0b; }
+.byte-block.block-inode { border-left: 3px solid #10b981; }
+.byte-block.is-highlight-byte {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px #3b82f6;
+}
+
+.byte-range {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.byte-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 2px 0;
+}
+
+.byte-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.byte-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.byte-branch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.byte-branch {
+  border-radius: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  opacity: 0.78;
+  transition: all 0.2s;
+}
+
+.byte-branch.ext3-branch { border-top: 3px solid #f59e0b; }
+.byte-branch.ext4-branch { border-top: 3px solid #10b981; }
+.byte-branch.is-active-branch {
+  opacity: 1;
+  box-shadow: 0 0 0 1px currentColor;
+}
+.byte-branch.ext3-branch.is-active-branch { border-color: #f59e0b; box-shadow: 0 0 0 1px #f59e0b; }
+.byte-branch.ext4-branch.is-active-branch { border-color: #10b981; box-shadow: 0 0 0 1px #10b981; }
+
+.branch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.branch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.b-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+/* Khối 2: Hằng số & Công thức vàng */
+.theory-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.theory-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.theory-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-brand);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.theory-kv-list,
+.theory-formula-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.theory-kv-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dashed var(--border-subtle);
+  padding-bottom: 4px;
+}
+
+.theory-kv-list li span { color: var(--text-secondary); }
+.theory-kv-list li b { font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); text-align: right; }
+
+.theory-formula-list li {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.theory-formula-list code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+/* Khối 3: Bảng 5 tầng HĐH */
+.theory-table-wrap {
+  overflow-x: auto;
+}
+
+.os-map-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.os-map-table th,
+.os-map-table td {
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.os-map-table thead th {
+  background: var(--bg-secondary);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.os-map-table tbody tr {
+  background: var(--bg-card);
+}
+
+.os-map-table tbody tr.is-context-row {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.os-map-table tbody tr.is-context-row td:first-child {
+  border-left: 3px solid #3b82f6;
+  color: #60a5fa;
+}
+
+/* Khối 4: Trade-offs Accordion */
+.tradeoff-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tradeoff-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-card);
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.tradeoff-item.is-context-match {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.tradeoff-trigger {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tradeoff-trigger:hover {
+  background: var(--bg-card-hover);
+}
+
+.tradeoff-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tradeoff-chevron {
+  transition: transform 0.18s ease;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.tradeoff-item.is-open .tradeoff-chevron {
+  transform: rotate(90deg);
+}
+
+.tradeoff-panel {
+  display: none;
+  padding: 0 12px 11px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: 8px;
+}
+
+.tradeoff-item.is-open .tradeoff-panel {
+  display: block;
+}
+
+@media (max-width: 1060px) {
+  .byte-branch-grid,
+  .theory-2col {
+    grid-template-columns: 1fr;
+  }
+}

@@ -11,6 +11,18 @@ class SystemVisualizer {
     this.diskStrip = document.getElementById(containers.diskStripId);
     this.ext3Card = document.getElementById(containers.ext3CardId);
     this.ext4Card = document.getElementById(containers.ext4CardId);
+    this.bindTheoryAccordion();
+  }
+
+  bindTheoryAccordion() {
+    document.querySelectorAll('#tradeoffAccordion .tradeoff-trigger').forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const item = btn.closest('.tradeoff-item');
+        if (item) item.classList.toggle('is-open');
+      });
+    });
   }
 
   render(caseData) {
@@ -19,6 +31,71 @@ class SystemVisualizer {
     this.renderExtentTree(caseData.extentTree, caseData);
     this.renderDiskLayout(caseData);
     this.renderComparison(caseData.ext3Comparison, caseData);
+    this.syncTheoryTab(caseData);
+  }
+
+  syncTheoryTab(caseData) {
+    if (!caseData) return;
+    const isExt3 = (caseData.fsMode === 'ext3');
+    const caseId = caseData.id || 'case1';
+
+    const ctxBadge = document.getElementById('theoryActiveContextBadge');
+    if (ctxBadge) {
+      ctxBadge.textContent = `★ Đồng bộ: ${caseId.toUpperCase()} (${isExt3 ? 'EXT3' : 'EXT4'})`;
+      ctxBadge.className = `badge-pill ${isExt3 ? 'warning' : 'success'}`;
+    }
+
+    // Highlight nhánh Ext3 vs Ext4 trong sơ đồ Byte Map
+    const bExt3 = document.getElementById('theoryBranchExt3');
+    const bExt4 = document.getElementById('theoryBranchExt4');
+    const badge3 = document.getElementById('branchBadgeExt3');
+    const badge4 = document.getElementById('branchBadgeExt4');
+    if (bExt3 && bExt4) {
+      bExt3.classList.toggle('is-active-branch', isExt3);
+      bExt4.classList.toggle('is-active-branch', !isExt3);
+    }
+    if (badge3) badge3.textContent = isExt3 ? '★ Đang xem • Indirect Pointers (32-bit)' : 'Indirect Pointers (32-bit)';
+    if (badge4) badge4.textContent = !isExt3 ? '★ Đang xem • Extent Tree' : 'Extent Tree (48-bit)';
+
+    const blockMap = {
+      case1: { sections: ['theoryBlockFormulas', 'theoryBlockTradeoffs'], osRow: 'structure', topic: 'metadata-crossover', byteTarget: null },
+      case2: { sections: ['theoryBlockFormulas', 'theoryBlockTradeoffs'], osRow: 'structure', topic: 'sparse-vs-unwritten', byteTarget: null },
+      case3: { sections: ['theoryBlockOsMap', 'theoryBlockTradeoffs'], osRow: 'policy', topic: 'sparse-vs-unwritten', byteTarget: null },
+      case4: { sections: ['theoryBlockFormulas', 'theoryBlockTradeoffs'], osRow: 'mechanism', topic: 'metadata-crossover', byteTarget: null },
+      case5: { sections: ['theoryBlockOsMap', 'theoryBlockTradeoffs'], osRow: 'entry', topic: 'fiemap-ext3', byteTarget: null },
+      case6: { sections: ['theoryBlockOsMap', 'theoryBlockTradeoffs'], osRow: 'policy', topic: 'page-cache', byteTarget: null },
+      case7: { sections: ['theoryBlockByteMap', 'theoryBlockFormulas'], osRow: 'mechanism', topic: 'fiemap-ext3', byteTarget: 'both' }
+    };
+    const cfg = blockMap[caseId] || blockMap.case1;
+
+    const secBadges = [
+      ['theoryBlockByteMap', 'badgeTheoryByteMap'],
+      ['theoryBlockFormulas', 'badgeTheoryFormulas'],
+      ['theoryBlockOsMap', 'badgeTheoryOsMap'],
+      ['theoryBlockTradeoffs', 'badgeTheoryTradeoffs']
+    ];
+    secBadges.forEach(([secId, badgeId]) => {
+      const sec = document.getElementById(secId);
+      const bd = document.getElementById(badgeId);
+      const hit = cfg.sections.includes(secId);
+      if (sec) sec.classList.toggle('is-context-active', hit);
+      if (bd) bd.classList.toggle('hidden', !hit);
+    });
+
+    document.getElementById('byteBlockGdt')?.classList.toggle('is-highlight-byte', cfg.byteTarget === 'both');
+    document.getElementById('byteBlockInode')?.classList.toggle('is-highlight-byte', cfg.byteTarget === 'both');
+
+    document.querySelectorAll('.os-map-table tbody tr').forEach((tr) => {
+      tr.classList.toggle('is-context-row', tr.getAttribute('data-os-row') === cfg.osRow);
+    });
+
+    document.querySelectorAll('#tradeoffAccordion .tradeoff-item').forEach((item) => {
+      const match = (item.getAttribute('data-topic') === cfg.topic);
+      item.classList.toggle('is-open', match);
+      item.classList.toggle('is-context-match', match);
+      const tBadge = item.querySelector('.topic-ctx-badge');
+      if (tBadge) tBadge.classList.toggle('hidden', !match);
+    });
   }
 
   syncSectionTitles(caseData) {

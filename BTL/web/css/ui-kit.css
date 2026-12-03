@@ -451,7 +451,8 @@
   align-content: start;
   gap: 14px;
 }
-[data-ui="ui4"] .workspace-summary-strip {
+[data-ui="ui4"] .workspace-summary-strip,
+[data-ui="ui4"] #cardTheory {
   grid-column: 1 / -1;
 }
 [data-ui="ui4"] .vis-card {
@@ -592,6 +593,10 @@
 [data-theme="light"] .block-chip.eopnotsupp { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
 [data-theme="light"] .block-chip.indirect-meta { background: #fef3c7; border-color: #d97706; color: #92400e; }
 [data-theme="light"] .gap-indicator { background: #fef2f2; border-color: #f87171; color: #b91c1c; }
+[data-theme="light"] .theory-context-badge,
+[data-theme="light"] .topic-ctx-badge { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
+[data-theme="light"] .os-map-table tbody tr.is-context-row { background: #eff6ff; }
+[data-theme="light"] .os-map-table tbody tr.is-context-row td:first-child { color: #1d4ed8; }
 [data-theme="light"] .quick-cmd-btn.live-btn { background: #dcfce7; border-color: #16a34a; color: #166534; }
 [data-theme="light"] .quick-cmd-btn.live-btn:hover { background: #16a34a; color: #ffffff; }
 [data-theme="light"] .block-chip.sparse-hole {

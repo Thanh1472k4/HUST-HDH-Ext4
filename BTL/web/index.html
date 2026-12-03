@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261203f">
-  <link rel="stylesheet" href="css/ui-kit.css?v=20261203f">
+  <link rel="stylesheet" href="css/styles.css?v=20261203g">
+  <link rel="stylesheet" href="css/ui-kit.css?v=20261203g">
 </head>
 <body>
 
@@ -283,6 +283,7 @@
           <button type="button" class="ws-tab-btn" id="tabInodeBtn" data-ws-tab="cardInode">2. Inode &amp; Extent</button>
           <button type="button" class="ws-tab-btn" data-ws-tab="cardBlocks">3. Bản đồ Block</button>
           <button type="button" class="ws-tab-btn" data-ws-tab="cardCompare">4. Ext3 vs Ext4</button>
+          <button type="button" class="ws-tab-btn" data-ws-tab="cardTheory">5. Lý thuyết</button>
           <button type="button" class="ws-tab-btn" data-ws-tab="all">Xem tất cả</button>
         </div>
         <span style="font-size:11px; color:var(--text-muted);">Chuyển tab để xem từng tầng (tránh rối mắt)</span>
@@ -437,6 +438,234 @@
             <div id="ext3CompareCard" class="compare-card ext3"></div>
             <div id="ext4CompareCard" class="compare-card ext4"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- PHÂN HỆ 5: Sổ tay Kiến trúc & Lý thuyết Hệ điều hành -->
+      <div class="vis-card" id="cardTheory">
+        <div class="vis-card-header" data-toggle="cardTheory">
+          <div class="vis-card-title">
+            <span class="card-toggle-arrow">▼</span>
+            <span>5. Sổ Tay Kiến Trúc &amp; Lý Thuyết Cốt Lõi (Ext3 ⇄ Ext4)</span>
+            <span class="tag">OS Reference</span>
+          </div>
+          <div class="header-right-tools">
+            <span id="theoryActiveContextBadge" class="badge-pill info" style="font-size:10.5px;">★ Đồng bộ: Case 1 (EXT4)</span>
+          </div>
+        </div>
+        <div class="vis-card-body theory-body">
+
+          <!-- KHỐI 1: Sơ đồ dải Byte thô -->
+          <section class="theory-section" id="theoryBlockByteMap">
+            <div class="theory-sec-head">
+              <h4>1. Sơ Đồ Dải Byte Thô Trên Đĩa (Raw On-Disk Byte Map)</h4>
+              <span class="theory-context-badge hidden" id="badgeTheoryByteMap">★ Liên quan Case đang mở</span>
+            </div>
+            <div class="byte-map-track">
+              <div class="byte-block block-boot">
+                <div class="byte-range">Block #0 · Byte 0..1023</div>
+                <div class="byte-name">Boot Sector</div>
+                <div class="byte-sub">1024 B đệm khởi động</div>
+              </div>
+              <div class="byte-arrow">→</div>
+              <div class="byte-block block-sb">
+                <div class="byte-range">Block #0 · Byte 1024..2047</div>
+                <div class="byte-name">Superblock (0xEF53)</div>
+                <div class="byte-sub">block_size, inode_size, flags</div>
+              </div>
+              <div class="byte-arrow">→</div>
+              <div class="byte-block block-gdt" id="byteBlockGdt">
+                <div class="byte-range">Block #1 · Offset 4096</div>
+                <div class="byte-name">GDT (32B ⇄ 64B)</div>
+                <div class="byte-sub">bg_inode_table (Ext4: 64-bit)</div>
+              </div>
+              <div class="byte-arrow">→</div>
+              <div class="byte-block block-inode" id="byteBlockInode">
+                <div class="byte-range">Inode Table</div>
+                <div class="byte-name">Inode (128B/256B)</div>
+                <div class="byte-sub">mode, size, crtime (Ext4)</div>
+              </div>
+            </div>
+            <div class="byte-branch-grid">
+              <div class="byte-branch ext3-branch" id="theoryBranchExt3">
+                <div class="branch-head">
+                  <span>Nhánh Ext3: 60 Bytes <code>i_block[15]</code></span>
+                  <span class="badge-pill warning" id="branchBadgeExt3" style="font-size:10px;">Indirect Pointers (32-bit)</span>
+                </div>
+                <div class="branch-chips">
+                  <span class="b-chip">[0..11] Direct (48 KB)</span>
+                  <span class="b-chip">[12] Single Indirect</span>
+                  <span class="b-chip">[13] Double Indirect</span>
+                  <span class="b-chip">[14] Triple Indirect</span>
+                </div>
+              </div>
+              <div class="byte-branch ext4-branch is-active-branch" id="theoryBranchExt4">
+                <div class="branch-head">
+                  <span>Nhánh Ext4: 60 Bytes <code>i_data</code> (Extent Root)</span>
+                  <span class="badge-pill success" id="branchBadgeExt4" style="font-size:10px;">★ Đang xem • Extent Tree</span>
+                </div>
+                <div class="branch-chips">
+                  <span class="b-chip">Header 0xF30A (12B)</span>
+                  <span class="b-chip">4 × Leaf Extent (48-bit PBN)</span>
+                  <span class="b-chip">ee_len &gt; 32768 = UNWRITTEN</span>
+                  <span class="b-chip">eh_depth &gt; 0 → Index Node</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- KHỐI 2: Bảng Hằng số & Công thức vàng -->
+          <section class="theory-section" id="theoryBlockFormulas">
+            <div class="theory-sec-head">
+              <h4>2. Hằng Số &amp; Công Thức Vàng (Block Size = 4 KiB)</h4>
+              <span class="theory-context-badge hidden" id="badgeTheoryFormulas">★ Liên quan Case đang mở</span>
+            </div>
+            <div class="theory-2col">
+              <div class="theory-card">
+                <div class="theory-card-title">Hằng số kiến trúc cốt lõi</div>
+                <ul class="theory-kv-list">
+                  <li><span>Ngưỡng Direct Ext3</span><b>48 KiB (12 × 4 KB)</b></li>
+                  <li><span>Số con trỏ / 1 Indirect Block</span><b>1,024 ptrs (4096 ÷ 4B)</b></li>
+                  <li><span>Ngưỡng Double Indirect</span><b>Từ block 1,036 (~4.05 MiB)</b></li>
+                  <li><span>Extent trong Inode / Leaf Block</span><b>4 (Root) · 340 (Leaf 4KB)</b></li>
+                  <li><span>Kích thước tối đa 1 Extent</span><b>128 MiB (32,768 blocks)</b></li>
+                  <li><span>Tách cờ UNWRITTEN</span><b><code>ee_len &gt; 32768</code> → len − 32768</b></li>
+                </ul>
+              </div>
+              <div class="theory-card">
+                <div class="theory-card-title">Công thức giải mã tọa độ đĩa</div>
+                <ul class="theory-formula-list">
+                  <li><code>block_size = 1024 &lt;&lt; s_log_block_size</code></li>
+                  <li><code>group = (ino - 1) / s_inodes_per_group</code></li>
+                  <li><code>local_idx = (ino - 1) % s_inodes_per_group</code></li>
+                  <li><code>gdt_off = gdt_base + group × s_desc_size</code> <small>(32B / 64B)</small></li>
+                  <li><code>inode_offset = bg_inode_table × block_size + local_idx × s_inode_size</code></li>
+                  <li><code>phys_48bit = ((uint64_t)ee_start_hi &lt;&lt; 32) | ee_start_lo</code></li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <!-- KHỐI 3: Khung ánh xạ HĐH "From Request to Evidence" -->
+          <section class="theory-section" id="theoryBlockOsMap">
+            <div class="theory-sec-head">
+              <h4>3. Khung Ánh Xạ Hệ Điều Hành: From Request to Evidence</h4>
+              <span class="theory-context-badge hidden" id="badgeTheoryOsMap">★ Liên quan Case đang mở</span>
+            </div>
+            <div class="theory-table-wrap">
+              <table class="os-map-table">
+                <thead>
+                  <tr>
+                    <th style="width:18%;">Tầng (Layer)</th>
+                    <th style="width:27%;">Vai trò trong HĐH</th>
+                    <th>Ánh xạ trực tiếp vào BTL Đề tài 16</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-os-row="service">
+                    <td><b>1. Service</b></td>
+                    <td>Yêu cầu dịch vụ từ User Space</td>
+                    <td>Đọc metadata Inode (<code>crtime</code>, size) &amp; bản đồ khối đĩa qua <code>ext4_inspect</code> / <code>raw_ext_parser</code>.</td>
+                  </tr>
+                  <tr data-os-row="entry">
+                    <td><b>2. Controlled Entry</b></td>
+                    <td>Kiểm soát ranh giới Ring 3 ↔ Ring 0</td>
+                    <td><b>Hướng 1:</b> <code>statx()</code>, <code>FS_IOC_FIEMAP</code> (user) vs <code>FIBMAP</code> (<code>CAP_SYS_RAWIO</code>/chặn <code>EPERM</code>). <b>Hướng 2:</b> <code>pread()</code> ảnh <code>.img</code>.</td>
+                  </tr>
+                  <tr data-os-row="mechanism">
+                    <td><b>3. Mechanism</b></td>
+                    <td>Cơ chế duyệt &amp; cấp phát khối</td>
+                    <td><b>Ext4:</b> duyệt Extent Tree (<code>ext4_fiemap</code>). <b>Ext3:</b> duyệt <code>i_block[15]</code> (<code>generic_block_fiemap</code>). <b>Raw:</b> giải mã byte thô + <code>--cross-check</code>.</td>
+                  </tr>
+                  <tr data-os-row="structure">
+                    <td><b>4. Structure</b></td>
+                    <td>Cấu trúc dữ liệu trên Đĩa &amp; RAM</td>
+                    <td><b>Đĩa:</b> <code>super_block</code> (<code>0xEF53</code>), <code>group_desc</code>, <code>inode</code>, <code>ext4_extent</code> (48-bit), <code>i_block[15]</code>. <b>RAM:</b> Page Cache, VFS inode.</td>
+                  </tr>
+                  <tr data-os-row="policy">
+                    <td><b>5. Policy</b></td>
+                    <td>Chính sách đánh đổi hiệu năng &amp; an toàn</td>
+                    <td><b>DELALLOC</b> (hoãn xin PBN tới khi flush) vs chốt PBN ngay; <code>UNWRITTEN</code> vs zero-fill; <code>FIEMAP</code> (2 calls) vs <code>FIBMAP</code> (<i>O(N)</i>).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- KHỐI 4: Đánh đổi thiết kế & Biên giới kỹ thuật -->
+          <section class="theory-section" id="theoryBlockTradeoffs">
+            <div class="theory-sec-head">
+              <h4>4. Đánh Đổi Thiết Kế &amp; Biên Giới Kỹ Thuật (Trade-offs &amp; Edge Cases)</h4>
+              <span class="theory-context-badge hidden" id="badgeTheoryTradeoffs">★ Liên quan Case đang mở</span>
+            </div>
+            <div class="tradeoff-accordion" id="tradeoffAccordion">
+              <div class="tradeoff-item" data-topic="page-cache">
+                <button type="button" class="tradeoff-trigger">
+                  <span class="tradeoff-q">1. Ext3 có dùng RAM Page Cache khi <code>write()</code> không, hay chỉ Ext4 mới có?</span>
+                  <span class="tradeoff-right">
+                    <span class="topic-ctx-badge hidden">★ Liên quan Case đang mở</span>
+                    <span class="tradeoff-chevron">▸</span>
+                  </span>
+                </button>
+                <div class="tradeoff-panel">
+                  <b>CÓ — Cả Ext3 và Ext4 đều giữ dữ liệu mới ghi trên RAM Page Cache (Dirty Pages).</b> Khác biệt cốt lõi chỉ nằm ở <b>thời điểm xin số Block vật lý (PBN)</b>: Ext3 (<i>Allocate-on-Write</i>) xin và chốt sẵn <code>PBN != 0</code> ngay lúc <code>write()</code>; còn Ext4 (<i>Delayed Allocation</i>) trì hoãn luôn việc cấp PBN (<code>PBN = 0</code>, cờ <code>DELALLOC</code>) tới tận lúc <code>fsync()</code> / flush để gom cụm liền mạch.
+                </div>
+              </div>
+
+              <div class="tradeoff-item" data-topic="fiemap-ext3">
+                <button type="button" class="tradeoff-trigger">
+                  <span class="tradeoff-q">2. Hệ tệp Ext3 có chạy được <code>ioctl(FS_IOC_FIEMAP)</code> không?</span>
+                  <span class="tradeoff-right">
+                    <span class="topic-ctx-badge hidden">★ Liên quan Case đang mở</span>
+                    <span class="tradeoff-chevron">▸</span>
+                  </span>
+                </button>
+                <div class="tradeoff-panel">
+                  <b>CÓ.</b> Trên nhân Linux hiện đại, <code>FS_IOC_FIEMAP</code> là giao diện chung của tầng VFS (<code>generic_block_fiemap()</code>): Kernel tự duyệt các con trỏ <code>i_block[15]</code> của Ext3 rồi gộp các block liền kề thành danh sách <code>fiemap_extent</code> trả về. Do đó ưu thế của <code>FIEMAP</code> (2 syscalls) trước <code>FIBMAP</code> (<i>O(N)</i> syscalls) nằm ở tầng System API, độc lập với định dạng đĩa.
+                </div>
+              </div>
+
+              <div class="tradeoff-item" data-topic="metadata-crossover">
+                <button type="button" class="tradeoff-trigger">
+                  <span class="tradeoff-q">3. Khi nào kiến trúc <code>i_block[15]</code> của Ext3 lại tốn ít metadata hơn Extent của Ext4?</span>
+                  <span class="tradeoff-right">
+                    <span class="topic-ctx-badge hidden">★ Liên quan Case đang mở</span>
+                    <span class="tradeoff-chevron">▸</span>
+                  </span>
+                </button>
+                <div class="tradeoff-panel">
+                  <b>Khi file bị phân mảnh cực đoan — trung bình dưới 3 blocks cho mỗi đoạn liên tục.</b> Một con trỏ block của Ext3 chỉ tốn <b>4 bytes</b>, còn một <code>ext4_extent</code> tốn <b>12 bytes</b>. Nếu 1,000 blocks nằm rời rạc hoàn toàn (1 block/nơi): Ext3 tốn <code>1,000 × 4B ≈ 4 KB</code> (1 Indirect block), trong khi Ext4 tốn <code>1,000 × 12B ≈ 12 KB</code> (gấp 3 lần). Từ 3+ blocks/đoạn trở lên, Extent thắng tuyệt đối (~99%).
+                </div>
+              </div>
+
+              <div class="tradeoff-item" data-topic="sparse-vs-unwritten">
+                <button type="button" class="tradeoff-trigger">
+                  <span class="tradeoff-q">4. Phân biệt Sparse File (<code>Hole</code>) và Preallocation (<code>UNWRITTEN</code>)?</span>
+                  <span class="tradeoff-right">
+                    <span class="topic-ctx-badge hidden">★ Liên quan Case đang mở</span>
+                    <span class="tradeoff-chevron">▸</span>
+                  </span>
+                </button>
+                <div class="tradeoff-panel">
+                  <b>Sparse (Hole):</b> Chưa cấp phát Physical Block cho khoảng nhảy (tốn <b>0 byte</b> dữ liệu đĩa; riêng Ext3 vẫn tốn các Indirect block rỗng bắc cầu khi offset nhảy xa 4 MB / 10 MB). <b>Preallocation (UNWRITTEN):</b> Đã xin và giữ chỗ Physical Block thật trên đĩa (<code>stx_blocks</code> tăng đủ), đánh dấu bằng <code>ee_len &gt; 32768</code> để khi đọc Kernel trả <code>0</code> tránh lộ dữ liệu cũ. Ext3 không có bit này nên <code>fallocate()</code> báo <code>EOPNOTSUPP</code>.
+                </div>
+              </div>
+
+              <div class="tradeoff-item" data-topic="unlink-open">
+                <button type="button" class="tradeoff-trigger">
+                  <span class="tradeoff-q">5. Vì sao gọi <code>rm</code> xóa file đang mở mà tiến trình vẫn đọc tiếp được?</span>
+                  <span class="tradeoff-right">
+                    <span class="topic-ctx-badge hidden">★ Liên quan Case đang mở</span>
+                    <span class="tradeoff-chevron">▸</span>
+                  </span>
+                </button>
+                <div class="tradeoff-panel">
+                  <b>Inode độc lập với tên file (<code>i_links_count</code> vs <code>open count</code>).</b> Lệnh <code>rm</code> (<code>unlink</code>) chỉ xóa mục tên trong thư mục và giảm <code>i_links_count</code> về <code>0</code>. Chừng nào vẫn còn tiến trình giữ File Descriptor mở tới Inode đó (<code>open count &gt; 0</code> trong RAM), Kernel chưa thu hồi Inode và Data Blocks; chỉ khi tiến trình cuối cùng gọi <code>close()</code>, khối đĩa mới được giải phóng.
+                </div>
+              </div>
+            </div>
+          </section>
+
         </div>
       </div>
 
