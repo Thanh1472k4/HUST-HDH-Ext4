@@ -15,3 +15,14 @@ Thumbs.db
 
 # IDE personal settings
 .vscode/
+
+
+# External slide skill repos & generated scratch outputs (not part of project runtime)
+BTL/ppt-master-main/
+BTL/dashi-ppt-skill-main/
+output/
+
+# Office temporary lock files & virtual disk images
+~$*.pptx
+~$*.docx
+*.img
